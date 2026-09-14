@@ -745,8 +745,10 @@
             margin-top: 10px;
             font-size: 13px;
             line-height: 1.5;
-            max-height: 150px;
+            max-height: min(260px, 34vh);
             overflow-y: auto;
+            overscroll-behavior: contain;
+            -webkit-overflow-scrolling: touch;
             display: none;
         }
         .extract-auto-result.active {
@@ -1052,24 +1054,56 @@
             bottom: 0;
             z-index: 2;
             display: flex;
+            align-items: center;
             gap: 10px;
             margin-top: 18px;
             padding-top: 14px;
             background: linear-gradient(to bottom, rgba(255,255,255,0.86), #fff 28%);
             border-top: 1px solid #f1e8f7;
         }
+        /* 左右两个按钮组：左侧主动作撑满可用空间，右侧次要动作仅占内容宽度 */
         .modal-footer .btn,
         .modal-footer button {
             min-height: 42px;
+            flex: 0 0 auto;
+            height: auto;
+        }
+        .modal-footer .btn.btn-block {
+            flex: 1 1 auto;
+            min-width: 120px;
         }
         .confirm-action-row {
             justify-content: center;
         }
-        .extract-action-row #apply-order-extract-btn {
-            flex: 1.4 1 180px;
+        #extract-order-modal .modal-content {
+            display: flex;
+            flex-direction: column;
+            max-height: min(88vh, 900px);
         }
-        .extract-action-row #close-order-extract-btn {
-            flex: 0.8 1 110px;
+        #extract-order-modal .form-group {
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+            flex: 1 1 auto;
+        }
+        #extract-order-modal .extract-action-row {
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        #extract-order-modal .extract-action-row .btn {
+            flex: 0 0 auto;
+            min-height: 42px;
+            padding: 10px 22px;
+            font-size: 14px;
+        }
+        #extract-order-modal #apply-order-extract-btn {
+            flex: 0 1 auto;
+            padding: 10px 24px;
+        }
+        #extract-order-modal #close-order-extract-btn {
+            flex: 0 0 auto;
+            min-width: 88px;
+            padding: 10px 20px;
         }
         @media (max-width: 768px) {
             .modal-footer {
@@ -1085,7 +1119,7 @@
         }
         @media (max-width: 480px) {
             .modal-footer {
-                flex-direction: column;
+                flex-wrap: wrap;
             }
             .data-action-row .btn {
                 min-height: 42px;
@@ -1142,6 +1176,82 @@
             line-height: 1.45;
         }
 
+        /* ── 备份摘要（导出/导入共用） ────────────────── */
+        .backup-summary {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 14px;
+            margin-bottom: 14px;
+            background: linear-gradient(180deg, #fdf4ff, #f9f9ff);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+        }
+
+        .backup-summary-icon {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 36px;
+            height: 36px;
+            flex: 0 0 auto;
+            border-radius: 9px;
+            background: var(--primary-color);
+            color: #fff;
+            font-size: 15px;
+        }
+
+        .backup-summary-icon.is-import {
+            background: var(--info-color);
+        }
+
+        .backup-summary-body {
+            min-width: 0;
+            flex: 1 1 auto;
+        }
+
+        .backup-summary-title {
+            font-weight: 700;
+            color: var(--text-color);
+            font-size: 14px;
+            margin-bottom: 3px;
+        }
+
+        .backup-summary-text {
+            color: #666;
+            font-size: 12px;
+            line-height: 1.45;
+            overflow-wrap: anywhere;
+        }
+
+        /* 校验状态徽标 */
+        .backup-status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 3px 9px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .backup-status-pill.is-idle {
+            background: #f0f0f5;
+            color: #777;
+        }
+
+        .backup-status-pill.is-ok {
+            background: #e8f5e9;
+            color: #2e7d32;
+        }
+
+        .backup-status-pill.is-error {
+            background: #fff0f0;
+            color: var(--danger-color);
+        }
+
+        /* ── 文件选择行 ──────────────────────────────── */
         .backup-file-row {
             display: flex;
             align-items: center;
@@ -1157,8 +1267,24 @@
             pointer-events: none;
         }
 
+        /* 文件选择按钮：不伸缩、不换行、永不被裁剪 */
+        .backup-file-row .btn {
+            flex: 0 0 auto;
+            width: auto;
+            min-width: 0;
+            white-space: nowrap;
+            padding: 10px 16px;
+        }
+
+        /* 键盘可达性：隐藏的 file input 获得焦点时高亮其标签 */
+        .backup-file-input:focus-visible + .btn {
+            outline: 2px solid var(--info-color);
+            outline-offset: 2px;
+        }
+
         .backup-file-name {
-            flex: 1 1 180px;
+            flex: 1 1 160px;
+            min-width: 0;
             color: #666;
             font-size: 13px;
             overflow-wrap: anywhere;
@@ -1169,24 +1295,64 @@
             font-weight: 600;
         }
 
+        /* 校验状态行 */
+        .backup-validate-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-top: 10px;
+        }
+
+        .backup-validate-hint {
+            color: #888;
+            font-size: 12px;
+        }
+
+        /* ── 操作按钮行 ──────────────────────────────── */
         .backup-action-row {
-            display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
             gap: 10px;
         }
 
+        /* 主操作占剩余宽度，次操作仅占内容宽度，避免出现三个巨型色块 */
         .backup-action-row .btn {
-            width: 100%;
+            flex: 0 0 auto;
+            width: auto;
             min-height: 44px;
+            padding: 10px 22px;
+        }
+
+        .backup-action-row .btn-primary,
+        .backup-action-row .btn-success {
+            flex: 1 1 auto;
+            min-width: 132px;
         }
 
         @media (max-width: 480px) {
             .backup-action-row {
-                grid-template-columns: 1fr;
+                flex-wrap: wrap;
+            }
+
+            .backup-action-row .btn {
+                min-height: 46px;
+            }
+
+            .backup-action-row .btn-primary,
+            .backup-action-row .btn-success {
+                flex: 1 1 100%;
             }
 
             .backup-file-row .btn {
-                width: 100%;
+                flex: 1 1 auto;
+                width: auto;
+            }
+
+            .backup-summary {
+                padding: 10px 12px;
+                gap: 10px;
             }
         }
         .extract-result-card {
@@ -1501,18 +1667,25 @@
 <h2 class="modal-title" id="export-modal-title"><i class="fas fa-download"></i> 导出数据</h2>
 <button aria-label="关闭弹窗" class="close-modal" id="close-export-modal">×</button>
 </div>
+<div class="backup-summary">
+<div class="backup-summary-icon"><i class="fas fa-database"></i></div>
+<div class="backup-summary-body">
+<div class="backup-summary-title">备份内容</div>
+<div class="backup-summary-text" id="export-summary-text">正在统计…</div>
+</div>
+</div>
 <div class="backup-method-card">
-<div class="backup-method-title"><i class="fas fa-copy"></i> 复制备份数据</div>
-<p class="backup-helper-text">可复制下方 JSON 保存到其他位置，后续通过粘贴方式导入。</p>
+<div class="backup-method-title"><i class="fas fa-copy"></i> 方式一 · 复制备份文本</div>
+<p class="backup-helper-text">复制下方 JSON 文本，可直接粘贴到其他设备或聊天窗口保存。适合快速转移，无需文件。</p>
 <textarea aria-label="导出的JSON备份数据" class="form-control backup-data-preview" id="export-data-preview" readonly></textarea>
 </div>
 <div class="backup-method-card">
-<div class="backup-method-title"><i class="fas fa-file-arrow-down"></i> 下载备份文件</div>
-<p class="backup-helper-text">下载 UTF-8 JSON 文件，可在手机或电脑中长期保存并直接导入。</p>
+<div class="backup-method-title"><i class="fas fa-file-arrow-down"></i> 方式二 · 下载备份文件</div>
+<p class="backup-helper-text">下载 UTF-8 编码的 JSON 文件，可在手机或电脑中长期保存，也能直接导入还原。长期存档建议用这种方式。</p>
 </div>
 <div class="modal-footer backup-action-row">
 <button class="btn btn-primary" id="copy-export-data-btn"><i class="fas fa-copy"></i> 复制数据</button>
-<button class="btn btn-success" id="download-export-file-btn"><i class="fas fa-download"></i> 下载JSON文件</button>
+<button class="btn btn-success" id="download-export-file-btn"><i class="fas fa-download"></i> 下载文件</button>
 <button class="btn" id="cancel-export-btn">关闭</button>
 </div>
 </div>
@@ -1523,21 +1696,32 @@
 <h2 class="modal-title" id="import-modal-title"><i class="fas fa-upload"></i> 导入数据</h2>
 <button aria-label="关闭弹窗" class="close-modal" id="close-import-modal">×</button>
 </div>
+<div class="backup-summary">
+<div class="backup-summary-icon is-import"><i class="fas fa-shield-halved"></i></div>
+<div class="backup-summary-body">
+<div class="backup-summary-title">导入前请确认</div>
+<div class="backup-summary-text" id="import-summary-text">导入会<strong>整体替换</strong>当前全部数据。当前共有 0 位老板、0 条记录。</div>
+</div>
+</div>
 <div class="backup-method-card">
-<div class="backup-method-title"><i class="fas fa-file-arrow-up"></i> 从文件导入</div>
-<p class="backup-helper-text">选择由本程序导出的 JSON 文件。文件会先读取到下方预览区，确认后才会写入。</p>
+<div class="backup-method-title"><i class="fas fa-file-arrow-up"></i> 方式一 · 选择备份文件</div>
+<p class="backup-helper-text">选择由本程序导出的 JSON 文件。文件会先读取到下方预览区，确认无误后才会写入。</p>
 <div class="backup-file-row">
 <input accept=".json,application/json,text/json,text/plain" class="backup-file-input" id="import-file-input" type="file"/>
-<label class="btn btn-info" for="import-file-input"><i class="fas fa-folder-open"></i> 选择JSON文件</label>
+<label class="btn btn-info" for="import-file-input"><i class="fas fa-folder-open"></i> 选择文件</label>
 <span aria-live="polite" class="backup-file-name" id="import-file-name">尚未选择文件</span>
 </div>
 </div>
 <div class="backup-method-card">
-<div class="backup-method-title"><i class="fas fa-paste"></i> 粘贴备份数据</div>
-<label for="import-data">JSON 数据预览 / 粘贴区：</label>
-<textarea class="form-control backup-data-preview" id="import-data" placeholder='{"schemaVersion":1,"app":"CCM","config":{...},"bosses":{...}}' rows="10"></textarea>
+<div class="backup-method-title"><i class="fas fa-paste"></i> 方式二 · 粘贴备份文本</div>
+<p class="backup-helper-text">把之前复制的 JSON 文本粘贴到下方区域。</p>
+<textarea class="form-control backup-data-preview" id="import-data" placeholder='在此粘贴 JSON 备份内容，例如：{"schemaVersion":1,"app":"CCM","config":{...},"bosses":{...}}' rows="10"></textarea>
+<div class="backup-validate-row">
+<span aria-live="polite" class="backup-status-pill is-idle" id="import-validate-pill"><i class="fas fa-circle-question"></i> 等待数据</span>
+<span class="backup-validate-hint">粘贴或选择文件后自动校验格式</span>
 </div>
-<div class="modal-footer"><button class="btn btn-primary" id="confirm-import-btn">确认导入</button><button class="btn" id="cancel-import-btn">取消</button></div>
+</div>
+<div class="modal-footer backup-action-row"><button class="btn btn-primary" id="confirm-import-btn" disabled><i class="fas fa-check"></i> 确认导入</button><button class="btn" id="cancel-import-btn">取消</button></div>
 </div>
 </div>
 <div aria-hidden="true" aria-labelledby="extract-order-modal-title" aria-modal="true" class="modal" id="extract-order-modal" role="dialog">
@@ -1569,7 +1753,7 @@
 <div class="extract-auto-result" id="extract-auto-result">
                     提取结果将实时显示在这里...
                 </div>
-<div class="btn-group modal-footer extract-action-row">
+<div class="modal-footer extract-action-row">
 <button class="btn btn-success" id="apply-order-extract-btn" disabled><i class="fas fa-check"></i> 应用到消费</button>
 <button class="btn" id="close-order-extract-btn">关闭</button>
 </div>
@@ -2462,6 +2646,48 @@
                     exportTime: new Date().toISOString()
                 }, null, 2);
             }
+            getDataStats() {
+                const names = Object.keys(this.bosses);
+                let recordCount = 0;
+                names.forEach(name => {
+                    const boss = this.bosses[name];
+                    if (boss && Array.isArray(boss.records)) recordCount += boss.records.length;
+                });
+                return { bossCount: names.length, recordCount };
+            }
+            /**
+             * 只做校验，不产生任何副作用（不修改 config / bosses / localStorage）。
+             * 供导入前实时预检使用。
+             */
+            validateImportPayload(jsonString) {
+                try {
+                    if (typeof jsonString !== 'string' || !jsonString.trim()) {
+                        return { ok: false, message: '内容为空' };
+                    }
+                    const data = JSON.parse(jsonString);
+                    if (!this.isPlainObject(data)) return { ok: false, message: '内容必须是对象' };
+                    // 注意：刻意不校验 data.app —— 真实 importData 也不校验它。
+                    // 预检必须是真实导入的严格子集，否则会出现“预检拒绝但实际能导入”的误导。
+                    if (data.schemaVersion !== undefined && (!Number.isInteger(data.schemaVersion) || data.schemaVersion > 1)) {
+                        return { ok: false, message: `不支持的备份版本 ${data.schemaVersion}` };
+                    }
+                    if (!Object.prototype.hasOwnProperty.call(data, 'config') || !Object.prototype.hasOwnProperty.call(data, 'bosses')) {
+                        return { ok: false, message: '缺少 config 或 bosses 字段' };
+                    }
+                    // 关键：与 importData 使用同一套严格归一化做“试运行”。
+                    // 归一化函数是纯函数、不写 this 也不落盘，因此预检结果必然与真实导入一致。
+                    this.normalizeConfig(data.config, true);
+                    const nextBosses = this.normalizeBosses(data.bosses, true);
+                    let recordCount = 0;
+                    Object.keys(nextBosses).forEach(key => {
+                        const boss = nextBosses[key];
+                        if (boss && Array.isArray(boss.records)) recordCount += boss.records.length;
+                    });
+                    return { ok: true, message: '格式校验通过', bossCount: Object.keys(nextBosses).length, recordCount };
+                } catch (error) {
+                    return { ok: false, message: error && error.message ? error.message : 'JSON 解析失败' };
+                }
+            }
             importData(jsonString) {
                 const snapshot = {
                     config: this.cloneData(this.config),
@@ -2641,6 +2867,7 @@
                 });
                 on('boss-search', 'input', e => this.filterBossList(e.target.value));
                 on('import-file-input', 'change', e => this.handleImportFileSelection(e.target.files && e.target.files[0]));
+                on('import-data', 'input', () => this.refreshImportValidation());
                 on('extract-order-input', 'input', () => this.autoExtractOrderInfo());
                 on('vip-note', 'input', () => this.updateProjectPreview());
                 document.querySelectorAll('.separator-preset').forEach(preset => {
@@ -3314,7 +3541,48 @@
             showExportModal() {
                 const preview = document.getElementById('export-data-preview');
                 preview.value = this.manager.exportData();
+                this.renderExportSummary(preview.value);
                 this.openModal('export-modal');
+            }
+            renderExportSummary(data) {
+                const el = document.getElementById('export-summary-text');
+                if (!el) return;
+                const stats = this.manager.getDataStats();
+                const bytes = new Blob([data || '']).size;
+                const sizeText = bytes >= 1024 * 1024
+                    ? `${(bytes / 1024 / 1024).toFixed(2)} MB`
+                    : `${(bytes / 1024).toFixed(1)} KB`;
+                const dateText = new Date().toLocaleString('zh-CN');
+                el.textContent = `共 ${stats.bossCount} 位老板、${stats.recordCount} 条记录，约 ${sizeText}。导出时间 ${dateText}。`;
+            }
+            renderImportSummary() {
+                const el = document.getElementById('import-summary-text');
+                if (!el) return;
+                const stats = this.manager.getDataStats();
+                el.innerHTML = `导入会<strong>整体替换</strong>当前全部数据。当前共有 ${stats.bossCount} 位老板、${stats.recordCount} 条记录。`;
+            }
+            setImportValidateState(state, text) {
+                const pill = document.getElementById('import-validate-pill');
+                const confirmBtn = document.getElementById('confirm-import-btn');
+                if (pill) {
+                    pill.className = `backup-status-pill is-${state}`;
+                    const icon = state === 'ok' ? 'circle-check' : (state === 'error' ? 'circle-exclamation' : 'circle-question');
+                    pill.innerHTML = `<i class="fas fa-${icon}"></i> ${this.escapeHTML(text)}`;
+                }
+                if (confirmBtn) confirmBtn.disabled = state !== 'ok';
+            }
+            refreshImportValidation() {
+                const raw = document.getElementById('import-data').value;
+                if (!raw.trim()) {
+                    this.setImportValidateState('idle', '等待数据');
+                    return;
+                }
+                const result = this.manager.validateImportPayload(raw);
+                if (result.ok) {
+                    this.setImportValidateState('ok', `可导入 ${result.bossCount} 位老板 / ${result.recordCount} 条记录`);
+                } else {
+                    this.setImportValidateState('error', result.message);
+                }
             }
             copyTextToClipboard(text) {
                 const fallbackCopy = () => new Promise((resolve, reject) => {
@@ -3376,6 +3644,9 @@
             }
             showImportModal() {
                 this.resetImportFileState();
+                document.getElementById('import-data').value = '';
+                this.renderImportSummary();
+                this.setImportValidateState('idle', '等待数据');
                 this.openModal('import-modal');
             }
             readTextFile(file) {
@@ -3409,14 +3680,15 @@
                 try {
                     const content = (await this.readTextFile(file)).replace(/^\uFEFF/, '');
                     if (!content.trim()) throw new Error('文件内容为空');
-                    JSON.parse(content);
                     document.getElementById('import-data').value = content;
                     fileName.textContent = `已读取：${normalizedName}`;
                     fileName.classList.add('loaded');
-                    this.showStatus('备份文件已读取，请确认导入');
+                    this.refreshImportValidation();
                 } catch (error) {
                     console.error('读取备份文件失败:', error);
                     this.resetImportFileState();
+                    document.getElementById('import-data').value = '';
+                    this.refreshImportValidation();
                     this.showStatus(`文件读取失败：${error.message || '格式无效'}`, true);
                 }
             }
@@ -3432,8 +3704,10 @@
                     this.updateBossCount();
                     document.getElementById('import-data').value = '';
                     this.resetImportFileState();
+                    this.setImportValidateState('idle', '等待数据');
                     this.closeModal('import-modal');
-                    this.showStatus("数据导入成功");
+                    const stats = this.manager.getDataStats();
+                    this.showStatus(`数据导入成功：${stats.bossCount} 位老板 / ${stats.recordCount} 条记录`);
                     if (this.manager.currentBoss && this.manager.bosses[this.manager.currentBoss]) {
                         const boss = this.manager.bosses[this.manager.currentBoss];
                         this.displayBossInfo(boss);
@@ -3441,6 +3715,7 @@
                         this.displayBossInfo({ name: '-', coHolder: '-', totalRecharge: '-', remaining: '-' });
                     }
                 } else {
+                    this.refreshImportValidation();
                     this.showStatus(`数据导入失败：${this.manager.lastImportError || '请检查数据格式'}`, true);
                 }
             }
@@ -3467,6 +3742,13 @@
             closeModal(modalId) {
                 const modal = document.getElementById(modalId);
                 if (modalId === 'separator-settings-modal') this.resetSeparatorSchemeEdit();
+                if (modalId === 'import-modal') {
+                    // 关闭时清空待导入内容与校验状态，避免下次打开残留上一次的粘贴数据
+                    const importArea = document.getElementById('import-data');
+                    if (importArea) importArea.value = '';
+                    this.resetImportFileState();
+                    this.setImportValidateState('idle', '等待数据');
+                }
                 modal.style.display = 'none';
                 modal.setAttribute('aria-hidden', 'true');
                 const hasOpenModal = [...document.querySelectorAll('.modal')].some(modal => modal.style.display === 'flex');
