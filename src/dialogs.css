@@ -1,0 +1,98 @@
+body.modal-open { overflow: hidden; }
+dialog {
+    width: min(510px, 94vw);
+    max-width: none;
+    max-height: 92vh;
+    max-height: 92dvh;
+    padding: 0;
+    background: white;
+    color: var(--ink);
+    border-radius: 22px;
+    border: none;
+    overflow: hidden;
+    box-shadow: 0 22px 90px #21164b30;
+    overflow-wrap: anywhere;
+}
+dialog[open] { display: flex; flex-direction: column; animation: appear 180ms ease-out; }
+dialog::backdrop { background: #24203955; }
+dialog header, dialog footer {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 16px var(--pad);
+}
+dialog header { border-bottom: 1px solid var(--line); }
+dialog header .icon { color: var(--purple); }
+dialog header button { margin-right: -6px; }
+dialog footer { border-top: 1px solid var(--line); }
+dialog footer button:first-child, #download-export-file-btn { flex: 1; }
+dialog .body { min-height: 0; padding: var(--pad); }
+dialog .body p:not(.hint) { font-size: 14px; line-height: 1.7; color: var(--secondary); }
+dialog h3 + p, .summary p { margin-top: 5px; }
+.stack { display: grid; gap: 19px; grid-template-columns: minmax(0, 1fr); }
+#club-modal, #confirm-modal { width: min(406px, 94vw); }
+#scheme-name { margin-top: 12px; }
+.check { display: flex; align-items: center; min-height: 44px; gap: 9px; cursor: pointer; margin: 12px 0 0; }
+#auto-lock { width: 18px; height: 18px; margin: 0; accent-color: var(--violet); }
+#club-modal .hint { margin-top: 0; }
+#separator-lock-btn, #paste-order-btn { min-height: 40px; }
+.switch, .presets { display: flex; gap: 6px; margin: 14px 0 20px; }
+.switch { background: var(--tint); padding: 4px; border-radius: 14px; }
+.switch button { flex: 1; min-height: 40px; }
+.switch [aria-pressed=true] { background: white; color: var(--purple); box-shadow: 0 1px 6px #3123651a; }
+.presets { flex-wrap: wrap; margin-top: 10px; }
+.separator-preset { min-width: 42px; min-height: 42px; padding: 0 9px; }
+#single-separator-presets button { font-size: 20px; }
+.separator-card { margin-top: 10px; border-color: var(--line); }
+.separator-card .choose-scheme { flex-direction: column; gap: 0; align-items: flex-start; padding: 9px 10px; }
+.separator-card small { font-weight: 400; }
+.summary, .extract-result-card, details pre { background: #f6f4ff; border-radius: 14px; padding: 15px; }
+.summary.caution { background: #fff3e7; }
+.summary.caution strong { color: var(--copper); }
+.file { margin-top: 12px; font-size: 13px; color: var(--secondary); }
+#import-file-name { min-width: 0; }
+#import-data, #export-data-preview { font: 13px/1.6 ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+#import-validate-pill { margin-top: 8px; }
+#import-validate-pill.is-error, .debit { color: var(--red); }
+#import-validate-pill.is-ok, .credit { color: var(--leaf); }
+.history-item { display: flex; gap: 16px; justify-content: space-between; padding: 15px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.history-list { margin-top: 14px; }
+.history-item b { font-size: 16px; }
+.empty { padding: 36px 10px; text-align: center; }
+#more-history { width: 100%; }
+#extract-order-modal .title { margin-bottom: 12px; align-items: flex-start; }
+details { font-size: 14px; min-width: 0; }
+summary { cursor: pointer; color: var(--purple); line-height: 40px; }
+details pre { white-space: pre-wrap; font-size: 13px; line-height: 1.6; }
+.extract-result-card { margin-top: 16px; font-size: 14px; }
+.extract-result-head { display: flex; justify-content: space-between; gap: 8px; font-weight: 600; align-items: center; flex-wrap: wrap; }
+.extract-result-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-block: 16px; }
+.extract-field-label { font-size: 12px; color: var(--subtle); margin-bottom: 3px; }
+.extract-field.full { grid-column: span 2; }
+.extract-status-pill { font-size: 12px; border-radius: 9px; padding: 5px 9px; color: var(--red); background: #ffe4eb; }
+.extract-status-pill.ok { color: var(--leaf); background: var(--mint); }
+.extract-preview-line { background: white; padding: 10px; border-radius: 10px; margin-top: 8px; }
+.extract-warning-list { font-size: 13px; padding-left: 17px; margin-bottom: 0; color: var(--copper); }
+#status-bar {
+    position: fixed;
+    z-index: 10;
+    top: max(10px, env(safe-area-inset-top));
+    inset-inline: 0;
+    margin: auto;
+    width: fit-content;
+    max-width: min(470px, 92vw);
+    padding: 11px 19px;
+    border-radius: 14px;
+    font-size: 14px;
+    color: white;
+    background: #38314fea;
+    box-shadow: 0 6px 24px #33276322;
+    text-align: center;
+    pointer-events: none;
+    overflow-wrap: anywhere;
+    animation: appear 150ms ease-out;
+}
+#status-bar.error { background: #923d56; }
+dialog #status-bar { position: absolute; top: 10px; max-width: calc(100% - 98px); }

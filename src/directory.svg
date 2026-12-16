@@ -1,0 +1,28 @@
+<svg class="directory-art" aria-hidden="true" viewBox="0 0 160 128" fill="none">
+    <defs>
+        <linearGradient id="book" x2=".7" y2="1">
+            <stop stop-color="#e6e1ff"/><stop offset="1" stop-color="#b4a6f0"/>
+        </linearGradient>
+        <linearGradient id="paper" x2=".5" y2="1">
+            <stop stop-color="#fff"/><stop offset="1" stop-color="#f6f3ff"/>
+        </linearGradient>
+    </defs>
+    <ellipse cx="80" cy="112" rx="51" ry="6" fill="#f4f0fc"/>
+    <g transform="rotate(9 80 63)">
+        <rect x="48" y="16" width="68" height="89" rx="10" fill="#a796db"/>
+        <rect x="48" y="13" width="68" height="89" rx="10" fill="url(#book)"/>
+        <path d="M113 26h6q4 0 4 4v10q0 4-4 4h-6" fill="#fbc9d4"/>
+        <path d="M113 47h6q4 0 4 4v10q0 4-4 4h-6" fill="#ffddad"/>
+        <path d="M113 68h6q4 0 4 4v10q0 4-4 4h-6" fill="#ade3d4"/>
+        <rect x="51" y="17" width="61" height="81" rx="8" fill="url(#paper)"/>
+        <g stroke="#9481cc" stroke-width="4" stroke-linecap="round">
+            <path d="M44 32h11m-11 17h11m-11 17h11m-11 17h11"/>
+        </g>
+        <circle cx="82" cy="42" r="9" fill="url(#book)"/>
+        <path d="M67 65a15 12 0 0 1 30 0Q82 69 67 65Z" fill="url(#book)"/>
+        <path d="M68 78h28m-28 7h18" stroke="#d8d1f5" stroke-width="3" stroke-linecap="round"/>
+    </g>
+    <path d="M30 26q1 9 9 10-8 1-9 10-1-9-9-10 8-1 9-10" fill="#ffdb95"/>
+    <path d="M136 62q1 7 7 8-6 1-7 8-1-7-7-8 6-1 7-8" fill="#bcb0f6"/>
+    <circle cx="22" cy="78" r="3" fill="#f6c7cf"/><circle cx="132" cy="29" r="3" fill="#b3e8d9"/>
+</svg>

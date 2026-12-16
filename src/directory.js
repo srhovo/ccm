@@ -1,0 +1,217 @@
+class Directory {
+    constructor(app) {
+        this.app = app;
+        this.manager = app.manager;
+        this.rows = new Map();
+        this.narrow = matchMedia('(max-width: 760px)');
+        this.narrow.addEventListener('change', () => this.expand(!this.narrow.matches || !this.manager.currentBoss));
+        bind({
+            'boss-management-title': () => this.expand($('boss-management-content').hidden),
+            'save-boss-edit-btn': () => this.saveEdit(),
+            'view-history-btn': () => this.showHistory()
+        });
+        on('new-boss-form', 'submit', e => {
+            e.preventDefault();
+            const input = $('new-boss-name');
+            if (!input.value.trim()) return notify('请输入老板姓名', true);
+            const result = this.manager.addBoss(input.value);
+            if (!result.success) return notify(result.message, true);
+            input.value = $('boss-search').value = '';
+            this.select(result.boss.name);
+            this.rows.get(result.boss.name)?.scrollIntoView({ block: 'nearest' });
+        });
+        on('boss-search', 'input', () => this.filter());
+        on('boss-list', 'click', e => {
+            const item = e.target.closest('.boss-item');
+            if (!item) return;
+            const name = item.dataset.boss;
+            if (e.target.closest('.boss-edit-btn')) return this.edit(name);
+            if (e.target.closest('.boss-delete-btn')) return this.confirmDelete(name);
+            this.select(name);
+        });
+        on('history-modal', 'dismiss', () => {
+            this.observer?.disconnect();
+            this.observer = null;
+            $('history-content').replaceChildren();
+        });
+    }
+
+    expand(open) {
+        $('boss-management-content').hidden = !open;
+        $('boss-management-title').setAttribute('aria-expanded', String(open));
+    }
+
+    createRow(name) {
+        const row = document.createElement('div');
+        row.className = 'boss-item';
+        row.dataset.boss = name;
+        row.innerHTML = `<button class="select-boss">
+            <span class="avatar" aria-hidden="true"></span>
+            <span class="identity"><strong></strong><small></small></span>
+            </button>
+            <button class="boss-edit-btn" title="编辑">${icon('edit')}</button>
+            <button class="boss-delete-btn" title="删除">${icon('trash')}</button>`;
+        row.querySelector('.avatar').textContent = Array.from(name)[0];
+        row.querySelector('strong').textContent = name;
+        row.querySelector('.boss-edit-btn').setAttribute('aria-label', '编辑 ' + name);
+        row.querySelector('.boss-delete-btn').setAttribute('aria-label', '删除 ' + name);
+        this.rows.set(name, row);
+        return row;
+    }
+
+    // Patch rows in place. Filtering never rebuilds the list or moves focus.
+    refresh() {
+        const names = this.manager.getBossList();
+        const list = $('boss-list');
+        for (const [name, row] of this.rows) {
+            if (!this.manager.findBossByName(name)) {
+                row.remove();
+                this.rows.delete(name);
+            }
+        }
+        names.forEach((name, index) => {
+            const boss = this.manager.bosses[name];
+            const row = this.rows.get(name) || this.createRow(name);
+            if (row !== list.children[index]) list.insertBefore(row, list.children[index] || null);
+            const selected = name === this.manager.currentBoss;
+            row.classList.toggle('selected', selected);
+            const button = row.firstElementChild;
+            if (button.getAttribute('aria-pressed') !== String(selected)) button.setAttribute('aria-pressed', selected);
+            const balance = `余额 ${this.manager.formatMoney(boss.remaining)}`;
+            const total = `总充值 ${this.manager.formatMoney(boss.totalRecharge)}`;
+            const meta = row.querySelector('small');
+            if (meta.dataset.summary !== balance + total) {
+                meta.dataset.summary = balance + total;
+                meta.innerHTML = `<span>${balance}</span> <span>${total}</span>`;
+            }
+            button.title = name + ' · ' + balance + ' · ' + total;
+        });
+        $('boss-count').textContent = names.length;
+        this.filter();
+        const boss = this.manager.currentBoss && this.manager.findBossByName(this.manager.currentBoss);
+        const warning = $('history-warning');
+        const count = boss?.records.length || 0;
+        warning.hidden = count < RECORD_LIMIT - 100;
+        if (!warning.hidden) {
+            warning.textContent = `当前已有 ${count} 条记录。刷新或导入只读取前 5,000 条，请及时导出完整备份。`;
+        }
+        const wide = boss && (boss.name.length > 12 || boss.coHolder.length > 18 ||
+            boss.totalRecharge >= 10000 || boss.remaining >= 10000);
+        $('current-boss-info').classList.toggle('wide', Boolean(wide));
+        $('current-name').textContent = boss?.name || '未选择老板';
+        $('current-holder').textContent = boss?.coHolder || '—';
+        this.app.orders.warn();
+        for (const [id, key] of [['current-balance', 'remaining'], ['current-total', 'totalRecharge']]) {
+            $(id).textContent = boss ? '¥ ' + this.manager.formatMoney(boss[key]) : '—';
+        }
+    }
+
+    filter() {
+        const visible = new Set(this.manager.searchBosses($('boss-search').value));
+        for (const [name, row] of this.rows) row.hidden = !visible.has(name);
+        $('boss-stats').textContent = `搜索到 ${visible.size} 位老板`;
+        $('boss-list').hidden = !visible.size;
+        const empty = $('empty-list');
+        empty.hidden = visible.size > 0;
+        if (!visible.size) {
+            empty.querySelector('strong').textContent = this.rows.size ? '未找到匹配的老板' : '还没有老板';
+            empty.querySelector('p').textContent = this.rows.size ? '换个关键词试试' : '输入姓名，添加第一位老板';
+        }
+    }
+
+    select(name) {
+        const boss = this.manager.selectBoss(name);
+        if (!boss) return;
+        if (!this.manager.searchBosses($('boss-search').value).includes(name)) $('boss-search').value = '';
+        this.refresh();
+        $('co-holder').value = boss.coHolder;
+        if (this.narrow.matches) {
+            if ($('boss-management-content').contains(document.activeElement)) $('boss-management-title').focus({ preventScroll: true });
+            this.expand(false);
+        }
+        notify(`已选择老板: ${name}`);
+    }
+
+    edit(name) {
+        const boss = this.manager.findBossByName(name);
+        if (!boss) return;
+        $('edit-boss-name').value = boss.name;
+        $('edit-boss-coholder').value = boss.coHolder;
+        $('edit-boss-initial-balance').value = '';
+        $('edit-boss-notes').value = boss.notes;
+        this.editing = name;
+        openDialog('edit-boss-modal', 'edit-boss-name');
+    }
+
+    saveEdit() {
+        const name = $('edit-boss-name').value.trim();
+        if (!name) return notify('老板姓名不能为空', true);
+        const result = this.manager.updateBoss(this.editing, {
+            name, coHolder: $('edit-boss-coholder').value.trim(),
+            initialBalance: $('edit-boss-initial-balance').value || undefined,
+            notes: $('edit-boss-notes').value.trim()
+        });
+        if (!result.success) return notify(result.message, true);
+        closeDialog();
+        this.refresh();
+        if (this.manager.currentBoss === result.boss.name) $('co-holder').value = result.boss.coHolder;
+        notify(result.message);
+    }
+
+    confirmDelete(name) {
+        confirmAction(`确定要删除老板 "${name}" 吗？此操作不可撤销。`, () => {
+            const selected = this.manager.currentBoss === name;
+            const result = this.manager.deleteBoss(name);
+            if (!result.success) return notify(result.message, true);
+            if (selected) {
+                $('co-holder').value = '🈚️';
+                $('operation-amount').value = $('operation-project').value = $('vip-note').value = '';
+                this.app.orders.warn();
+            }
+            this.refresh();
+            $('boss-search').focus({ preventScroll: true });
+            notify(result.message);
+        });
+    }
+
+    showHistory() {
+        const boss = this.manager.currentBoss && this.manager.findBossByName(this.manager.currentBoss);
+        if (!boss) return notify('请先选择一位老板', true);
+        const content = $('history-content');
+        const records = boss.records;
+        let end = records.length;
+        content.innerHTML = `<h3>${escapeHTML(boss.name)} 的交易记录</h3>
+            <p>总记录数: ${end}</p><div class="history-list"></div>
+            ${end ? '<button id="more-history">加载更多</button>' : '<p class="empty">暂无记录</p>'}`;
+        openDialog('history-modal');
+        if (!end) return;
+        const more = $('more-history');
+        const append = () => {
+            const start = Math.max(0, end - 60);
+            const html = records.slice(start, end).reverse().map(record => {
+                const plus = record.type === '充值';
+                const balance = record.before !== undefined && record.after !== undefined
+                    ? `<small>余额: ${this.manager.formatMoney(record.before)} → ${this.manager.formatMoney(record.after)}</small>` : '';
+                return `<div class="history-item">
+                    <div><strong>${escapeHTML(record.type)}</strong> - ${escapeHTML(record.note || record.project || '')}
+                    <small>${escapeHTML(record.timestamp)}</small>${balance}</div>
+                    <b class="${plus ? 'credit' : 'debit'}">${plus ? '+' : '-'}${this.manager.formatMoney(record.amount)}</b>
+                </div>`;
+            });
+            content.querySelector('.history-list').insertAdjacentHTML('beforeend', html.join(''));
+            end = start;
+            if (!end) {
+                more.hidden = true;
+                this.observer?.disconnect();
+            }
+        };
+        more.onclick = append;
+        append();
+        if (end && 'IntersectionObserver' in window) {
+            this.observer = new IntersectionObserver(entries => {
+                if (more.isConnected && entries.some(e => e.isIntersecting)) append();
+            }, { root: content, rootMargin: '200px' });
+            this.observer.observe(more);
+        }
+    }
+}

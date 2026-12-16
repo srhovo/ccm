@@ -1,0 +1,116 @@
+@media (min-width: 761px) and (max-height: 840px) {
+    :root { --gap: 16px; --pad: 18px; --control: 44px; }
+    .workspace { margin-top: 18px; }
+    .bar { min-height: 68px; }
+    .figures, .backup .row { margin-top: 12px; }
+    .payment, .preview { gap: 12px; }
+    .action-row { padding-top: 14px; }
+    .action-row .primary { min-height: 46px; }
+    #card-content { min-height: 320px; font-size: 13px; line-height: 1.72; }
+    .ticket { padding-block: 12px; }
+}
+@media (max-width: 1240px) {
+    :root { --gap: 15px; --pad: 17px; }
+    .frame { width: 96%; }
+    .workspace { grid-template-columns: minmax(0, .93fr) minmax(0, 1.3fr) minmax(0, 1fr); }
+    .action-row { gap: 8px; }
+    #card-content { font-size: 13px; padding-inline: 4%; }
+    #add-boss-btn { padding-inline: 10px; }
+    .boss-item { padding: 3px; }
+    .identity small { font-size: 12px; }
+    .avatar { width: 28px; height: 28px; }
+}
+@media (min-width: 761px) and (max-width: 1050px) {
+    .frame { width: min(94%, 920px); }
+    .workspace { grid-template-columns: minmax(260px, .78fr) minmax(390px, 1.22fr); }
+    .output { grid-column: 1 / -1; display: grid; grid-template-columns: inherit; align-items: start; }
+    .preview { grid-column: 2; }
+    .backup { grid-column: 1; grid-row: 1; }
+    #card-content { height: auto; flex: auto; min-height: 0; max-height: 440px; font-size: 14px; }
+}
+@media (max-width: 760px) {
+    :root { --gap: 14px; --pad: 17px; --radius: 19px; --control: 46px; }
+    .frame { width: min(calc(100% - 28px), 535px); }
+    .bar { min-height: 66px; gap: 6px; }
+    h1 { font-size: 17px; gap: 7px; white-space: nowrap; letter-spacing: 0; }
+    .logo { width: 34px; height: 34px; border-radius: 11px; }
+    .logo .icon { width: 21px; height: 21px; }
+    nav { gap: 0; min-width: 0; }
+    nav button { min-height: 44px; padding: 0 5px; }
+    #club-btn { font-size: 13px; gap: 3px; min-width: 0; }
+    #club-label { max-width: none; }
+    #club-btn .icon:first-child, #open-separator-settings-btn span { display: none; }
+    #open-separator-settings-btn { min-width: 40px; border-color: transparent; }
+    h2 { font-size: 17px; }
+    .workspace { grid-template-columns: minmax(0, 1fr); margin-top: 16px; }
+    .directory { padding-block: 10px; gap: 10px; }
+    #boss-management-content { gap: 11px; padding-bottom: 6px; }
+    #boss-management-title { min-height: 44px; }
+    #boss-list { flex: none; height: auto; max-height: min(35vh, 300px); }
+    .identity small { font-size: 12px; }
+    #empty-list { display: grid; grid-template-columns: auto auto; align-items: center; column-gap: 12px; row-gap: 0; text-align: left; }
+    .directory-art { grid-row: span 2; width: 83px; margin: 0; }
+    #empty-list strong { align-self: end; }
+    #empty-list p { align-self: start; }
+    #new-boss-form { padding-top: 12px; }
+    #new-boss-form label { position: absolute; clip-path: inset(50%); }
+    .member h2 { font-size: 17px; }
+    .member-art { width: min(41%, 180px); }
+    .figures { gap: 10%; margin-top: 12px; }
+    .figures strong, .figures #current-balance { font-size: 18px; }
+    .member p, .figures span { font-size: 12px; }
+    .member, .figures { width: 66%; }
+    .payment { gap: 13px; }
+    .payment .row button { width: 102px; padding-inline: 8px; }
+    .payment label { margin-bottom: 6px; }
+    .pair { gap: 10px; }
+    .action-row { padding-top: 14px; gap: 7px; }
+    .action-row button { padding-inline: 10px; }
+    .action-row .primary { min-height: 46px; }
+    #clear-all-inputs-btn .icon { display: none; }
+    input, textarea, #export-data-preview, #import-data { font-size: 16px; }
+    .text, .boss-item button, .separator-card button, .multi-project-item button, dialog header button { min-height: 44px; }
+    .boss-item button, .separator-card button, .multi-project-item button, dialog header button { min-width: 44px; }
+    #card-content { flex: auto; height: auto; min-height: 0; max-height: 65vh; font-size: 14px; }
+    body > footer { font-size: 12px; }
+    dialog { width: min(100%, 540px); max-height: 94dvh; margin: auto auto 0; border-radius: 22px 22px 0 0; }
+    #club-modal, #confirm-modal { margin: auto; border-radius: 22px; }
+    dialog header, dialog footer { padding-block: 10px; gap: 7px; }
+    dialog footer { padding-bottom: max(13px, env(safe-area-inset-bottom)); }
+    dialog footer button { padding-inline: 12px; }
+    #status-bar { bottom: auto; top: max(9px, env(safe-area-inset-top)); }
+}
+@media (max-width: 384px) {
+    :root { --pad: 13px; --gap: 12px; }
+    .frame { width: calc(100% - 20px); }
+    h1 { font-size: 16px; }
+    #club-label { max-width: none; }
+    .action-row button { font-size: 13px; padding-inline: 7px; gap: 4px; }
+    .action-row .icon { width: 16px; }
+    .action-row { gap: 5px; }
+    .row { gap: 7px; }
+    .payment .row button { width: 94px; gap: 4px; }
+    #card-content { font-size: 13px; padding-inline: 6px; }
+    dialog footer button { font-size: 14px; padding-inline: 8px; }
+    .avatar { display: none; }
+    .hint { font-size: 11px; }
+}
+@media (max-width: 368px) {
+    #club-btn .icon:first-child { display: block; }
+    #club-label { display: none; }
+    #club-btn { min-width: 44px; }
+}
+@media (min-width: 761px) and (max-height: 790px) {
+    .bar { min-height: 60px; }
+    .workspace { margin-top: 14px; }
+    .membership { padding-block: 14px; }
+    .payment { gap: 10px; padding-block: 14px; }
+    .payment label { margin-bottom: 5px; }
+    .action-row { padding-top: 12px; }
+    .ticket { padding-block: 10px; }
+    .perforation { margin-block: 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; animation: none !important; }
+    button:active, .button:active { transform: none !important; }
+}

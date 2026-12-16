@@ -1,0 +1,139 @@
+<dialog id="club-modal" aria-labelledby="club-title">
+    <header><h2 id="club-title">[icon:store]俱乐部名称</h2><button data-close aria-label="关闭">[icon:close]</button></header>
+    <div class="body">
+        <div class="row">
+            <input id="club-name" aria-label="俱乐部名称" autocomplete="off">
+            <button id="lock-btn" class="lavender"></button>
+        </div>
+        <label class="check"><input id="auto-lock" type="checkbox">启动时自动锁定名称</label>
+        <p class="hint">如需解锁，请先取消自动锁定。</p>
+    </div>
+    <footer><button class="primary" data-close>完成</button></footer>
+</dialog>
+<dialog id="separator-settings-modal" aria-labelledby="separator-settings-modal-title">
+    <header><h2 id="separator-settings-modal-title">[icon:settings]消费项目分隔符号设置</h2>
+        <button data-close aria-label="关闭" id="close-separator-modal">[icon:close]</button>
+    </header>
+    <div class="body">
+        <div class="title"><h3>分隔模式</h3><button id="separator-lock-btn" class="lavender"></button></div>
+        <div class="switch">
+            <button id="separator-mode-single">统一表情包</button>
+            <button id="separator-mode-multiple">逐个表情包</button>
+        </div>
+        <div id="single-separator-mode">
+            <label for="single-separator">统一分隔表情包</label>
+            <input id="single-separator" value="🪻">
+            <div class="presets" id="single-separator-presets"></div>
+        </div>
+        <div id="multiple-separator-mode" hidden>
+            <label for="multiple-separators">逐个分隔表情包（用空格分隔）</label>
+            <input id="multiple-separators" value="🪻 🌻 🌼 🍄 🍁 🍃 🌱 🎄">
+            <div class="presets" id="multiple-separator-presets"></div>
+        </div>
+        <h3>分隔符号方案库</h3>
+        <div id="separator-cards-container"></div>
+    </div>
+    <footer>
+        <button class="primary" id="save-separator-btn">保存当前方案</button>
+        <button class="danger" id="clear-separators-btn">清空方案库</button>
+    </footer>
+</dialog>
+<dialog id="history-modal" aria-labelledby="history-modal-title">
+    <header><h2 id="history-modal-title">[icon:history]消费记录</h2>
+        <button data-close aria-label="关闭" id="close-history-modal">[icon:close]</button>
+    </header>
+    <div class="body" id="history-content" tabindex="0"></div>
+</dialog>
+<dialog id="edit-boss-modal" aria-labelledby="edit-title">
+    <header><h2 id="edit-title">[icon:edit]编辑老板信息</h2><button data-close aria-label="关闭" id="close-edit-boss-modal">[icon:close]</button></header>
+    <div class="body stack">
+        <div><label for="edit-boss-name">老板姓名</label><input id="edit-boss-name" autocomplete="off"></div>
+        <div><label for="edit-boss-coholder">共同持卡人</label><input id="edit-boss-coholder"></div>
+        <div><label for="edit-boss-initial-balance">调整余额</label>
+            <input id="edit-boss-initial-balance" placeholder="留空则不调整" type="number" step="any" inputmode="decimal">
+            <p class="hint">填写后，VIP 总充值会同步增减相同金额。</p>
+        </div>
+        <div><label for="edit-boss-notes">备注</label><textarea id="edit-boss-notes" rows="3" placeholder="可添加老板相关备注"></textarea></div>
+    </div>
+    <footer>
+        <button class="primary" id="save-boss-edit-btn">保存修改</button>
+        <button data-close id="cancel-boss-edit-btn">取消</button>
+    </footer>
+</dialog>
+<dialog id="confirm-modal" aria-labelledby="confirm-title" aria-describedby="confirm-message">
+    <header><h2 id="confirm-title">确认操作</h2><button data-close aria-label="关闭" id="close-confirm-modal">[icon:close]</button></header>
+    <div class="body">
+        <p id="confirm-message"></p>
+        <input id="scheme-name" aria-label="方案名称" hidden>
+    </div>
+    <footer>
+        <button class="destructive" id="confirm-yes-btn">确定删除</button>
+        <button data-close id="confirm-no-btn" autofocus>取消</button>
+    </footer>
+</dialog>
+<dialog id="export-modal" aria-labelledby="export-title">
+    <header><h2 id="export-title">[icon:download]导出数据</h2><button data-close aria-label="关闭" id="close-export-modal">[icon:close]</button></header>
+    <div class="body stack">
+        <div class="summary"><strong>备份内容</strong><p id="export-summary-text"></p></div>
+        <div><label for="export-data-preview">复制备份文本</label>
+            <textarea id="export-data-preview" readonly rows="7" spellcheck="false"></textarea>
+        </div>
+        <div><h3>下载备份文件</h3><p>保存为 UTF-8 编码的 JSON 文件，方便日后恢复。备份包含老板资料和记录，请妥善保管。</p></div>
+    </div>
+    <footer>
+        <button class="primary" id="copy-export-data-btn">复制数据</button>
+        <button class="mint" id="download-export-file-btn">下载文件</button>
+        <button data-close id="cancel-export-btn">关闭</button>
+    </footer>
+</dialog>
+<dialog id="import-modal" aria-labelledby="import-title">
+    <header><h2 id="import-title">[icon:upload]导入数据</h2><button data-close aria-label="关闭" id="close-import-modal">[icon:close]</button></header>
+    <div class="body stack">
+        <div class="summary caution"><strong>导入前请确认</strong><p id="import-summary-text"></p></div>
+        <div>
+            <h3>选择备份文件</h3>
+            <p>支持 5 MB 以内的 JSON 或 TXT 文件，确认后才会写入。</p>
+            <div class="row file">
+                <input accept=".json,.txt,application/json,text/json,text/plain" class="sr-only" id="import-file-input" type="file">
+                <label class="button sky" for="import-file-input">[icon:upload]选择文件</label>
+                <span id="import-file-name" aria-live="polite">尚未选择文件</span>
+            </div>
+        </div>
+        <div>
+            <label for="import-data">预览或粘贴备份文本</label>
+            <textarea id="import-data" placeholder="在这里粘贴 JSON 备份内容" rows="7" spellcheck="false"></textarea>
+            <p role="status" id="import-validate-pill"></p>
+        </div>
+    </div>
+    <footer>
+        <button class="primary" id="confirm-import-btn" disabled>确认导入</button>
+        <button data-close id="cancel-import-btn">取消</button>
+    </footer>
+</dialog>
+<dialog id="extract-order-modal" aria-labelledby="extract-title">
+    <header><h2 id="extract-title">[icon:extract]从订单提取信息</h2><button data-close aria-label="关闭" id="close-extract-order-modal">[icon:close]</button></header>
+    <div class="body">
+        <div class="title">
+            <details><summary>查看订单示例</summary>
+                <pre>派单：沫沫
+陪陪：绛于 下雪 小阳 小帆 小橘 贝斯 孤豪
+老板：小帆
+类型：同心结
+时长：
+总价：35
+团抽：3.5
+派抽：7
+到手：3.5
+备注：</pre>
+            </details>
+            <button class="lavender" id="paste-order-btn">[icon:paste]一键粘贴</button>
+        </div>
+        <textarea id="extract-order-input" aria-label="订单文本" placeholder="请粘贴订单文本或直接输入…" rows="5" spellcheck="false"></textarea>
+        <p class="hint">需包含陪陪、类型和总价。姓名完全匹配时，应用后会切换到对应老板。</p>
+        <div id="extract-auto-result" aria-live="polite"></div>
+    </div>
+    <footer>
+        <button class="primary" id="apply-order-extract-btn" disabled>应用到消费</button>
+        <button data-close id="close-order-extract-btn">关闭</button>
+    </footer>
+</dialog>
