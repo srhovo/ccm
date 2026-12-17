@@ -3,7 +3,7 @@
 const { run, current, original, assert } = require('./helpers.cjs');
 
 async function measure(page) {
-    return page.evaluate(() => {
+    return page.evaluate(async () => {
         const m = app.manager;
         const bosses = {};
         for (let i = 0; i < 50; i++) {
@@ -12,34 +12,35 @@ async function measure(page) {
         bosses['小雪花老板0'].records = Array.from({ length: 5000 }, (_, i) => ({
             type: '充值', amount: 1, note: '历史 ' + i, timestamp: '2026/6/1 08:00:00'
         }));
-        if (!m.importData(JSON.stringify({ config: {}, bosses }))) throw new Error(m.lastImportError);
+        if (!await m.importData(JSON.stringify({ config: {}, bosses }))) throw new Error(m.lastImportError);
         app.selectBoss('小雪花老板0');
-        function median(fn, count = 7) {
-            fn();
+        async function median(fn, count = 7) {
+            await fn();
             const samples = [];
             for (let i = 0; i < count; i++) {
                 const start = performance.now();
-                fn();
+                await fn();
                 samples.push(performance.now() - start);
             }
             return Number(samples.sort((a, b) => a - b)[Math.floor(count / 2)].toFixed(2));
         }
         const search = document.querySelector('#boss-search');
-        const filterMs = median(() => {
+        const filterMs = await median(async () => {
             for (const keyword of ['xx', 'xxh', 'x', '阳', '空', '', 'lb', '小', '999', '']) {
                 search.value = keyword;
                 search.dispatchEvent(new Event('input'));
             }
         });
-        const historyMs = median(() => {
+        const historyMs = await median(async () => {
             document.querySelector('#view-history-btn').click();
+            while (!document.querySelector('.history-item')) await new Promise(r => setTimeout(r, 1));
             document.querySelector('#close-history-modal').click();
         }, 5);
-        const rechargeMs = median(() => {
-            if (!m.recharge(.01)) throw new Error('recharge failed');
+        const rechargeMs = await median(async () => {
+            if (!await m.recharge(.01)) throw new Error('recharge failed');
         });
-        const settingsMs = median(() => {
-            for (let i = 0; i < 10; i++) m.toggleLock();
+        const settingsMs = await median(async () => {
+            for (let i = 0; i < 10; i++) await m.toggleLock();
         });
         return { filterMs, historyMs, rechargeMs, settingsMs, count: m.getDataStats() };
     });

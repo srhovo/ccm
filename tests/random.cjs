@@ -2,7 +2,7 @@
 // failed debits, and the complete JSON strings and storage after every batch.
 const { run, original, assert } = require('./helpers.cjs');
 async function exercise(page) {
-    return page.evaluate(() => {
+    return page.evaluate(async () => {
         let seed = 336;
         const random = n => {
             seed = (1664525 * seed + 1013904223) >>> 0;
@@ -12,7 +12,7 @@ async function exercise(page) {
         const field = id => document.getElementById(id);
         const m = app.manager;
         const names = ['雪', '小阳', '阿奇', 'ABC', '💜', '珂珂', '么么', '团子', '花 & 云'];
-        for (const name of names) m.addBoss(name, '无', 500);
+        for (const name of names) await m.addBoss(name, '无', 500);
         const out = [];
         for (let n = 1; n <= 1000; n++) {
             const name = pick(names);
@@ -27,11 +27,11 @@ async function exercise(page) {
             let result;
             switch (action) {
                 case 0:
-                case 1: result = m.recharge(amount, note); break;
-                case 2: result = m.updateBossInfo(pick(names), note); break;
-                case 3: result = m.updateBoss(name, { initialBalance: amount, notes: note }).success; break;
-                case 4: result = m.updateSeparatorSettings('multiple', ['🌱', '🌻', '🍁']); break;
-                case 5: result = m.updateSeparatorSettings('single', pick(['🌷', '🪻', '❄️'])); break;
+                case 1: result = await m.recharge(amount, note); break;
+                case 2: result = await m.updateBossInfo(pick(names), note); break;
+                case 3: result = (await m.updateBoss(name, { initialBalance: amount, notes: note })).success; break;
+                case 4: result = await m.updateSeparatorSettings('multiple', ['🌱', '🌻', '🍁']); break;
+                case 5: result = await m.updateSeparatorSettings('single', pick(['🌷', '🪻', '❄️'])); break;
                 default:
                     if (action === 6) {
                         const count = 1 + random(5);
@@ -40,13 +40,15 @@ async function exercise(page) {
                                 peiwanNames: [pick(names), pick(names)], duration: pick(['', '2h']) });
                         }
                     }
-                    result = m.consume ? m.consume({ amount, project, note }) : m.performConsumeOnly(false);
+                    result = m.consume ? await m.consume({ amount, project, note }) : m.performConsumeOnly(false);
                     break;
             }
             const boss = m.bosses[name];
-            out.push([n, action, result, boss.remaining, boss.totalRecharge, boss.records.length, boss.records.at(-1)]);
+            const count = boss.count ?? boss.records.length;
+            const last = m.store ? (count ? (await m.store.history(m.head.version, boss, count - 1, count))[0] : undefined) : boss.records.at(-1);
+            out.push([n, action, result, boss.remaining, boss.totalRecharge, count, last]);
             m.clearCurrentProjects();
-            if (n % 100 === 0) out.push([m.exportData(), localStorage.clubCardBosses, localStorage.clubCardConfig]);
+            if (n % 100 === 0) out.push(await m.exportData());
         }
         return out;
     });

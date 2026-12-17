@@ -19,8 +19,9 @@ async function run(test) {
     });
     const errors = [];
     async function open(html = current, viewport = { width: 1366, height: 768 }) {
-        const page = await browser.newPage({ viewport, locale: 'zh-CN', timezoneId: 'Asia/Singapore', reducedMotion: 'reduce' });
-        page.setDefaultTimeout(3500);
+        const context = await browser.newContext({ viewport, locale: 'zh-CN', timezoneId: 'Asia/Singapore', reducedMotion: 'reduce' });
+        const page = await context.newPage();
+        page.setDefaultTimeout(8000);
         page.on('pageerror', e => errors.push(e.message));
         await page.route('**/*', route => route.request().url() === 'https://ccm.test/'
             ? route.fulfill({ contentType: 'text/html; charset=utf-8', body: html }) : route.abort());
@@ -35,6 +36,7 @@ async function run(test) {
             } });
         });
         await page.goto('https://ccm.test/');
+        assert.notEqual(await page.evaluate(() => app.ready), false);
         assert.deepEqual(errors, []);
         return page;
     }

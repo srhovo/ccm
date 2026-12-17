@@ -11,7 +11,18 @@
 </head>
 <body>
 <svg class="symbols" aria-hidden="true">{{symbols}}</svg>
-<header class="topbar">
+<section id="startup" class="panel" role="status">
+    <h2>正在打开本机账本…</h2>
+    <p id="startup-message"></p>
+    <div id="startup-actions" hidden>
+        <button class="primary" id="reload-ledger">重新打开</button>
+        <button id="rescue-checkpoint" hidden>下载导入前备份</button>
+        <button id="rescue-legacy">下载旧版原始数据</button>
+        <label class="button lavender" for="rescue-file" id="rescue-label">从备份恢复</label>
+        <input class="sr-only" id="rescue-file" type="file" accept=".json,.txt" disabled>
+    </div>
+</section>
+<header class="topbar" hidden>
     <div class="frame bar">
         <h1><span class="logo">[icon:crown]</span>老板扣卡管理系统</h1>
         <nav aria-label="系统设置">
@@ -24,18 +35,18 @@
         </nav>
     </div>
 </header>
-<main class="workspace frame">
+<main class="workspace frame" hidden>
     <section class="panel directory" aria-label="老板管理">
         <h2><button id="boss-management-title" aria-expanded="true" aria-controls="boss-management-content">
             <span class="badge">[icon:users]</span>老板管理
-            <span class="counter"><span id="boss-count">0</span> / 50</span>[icon:down]
+            <span class="counter"><span id="boss-count">0</span> 位</span>[icon:down]
         </button></h2>
         <div id="boss-management-content">
             <label class="search">[icon:search]
                 <input id="boss-search" type="search" placeholder="姓名、首字母、持卡人或备注" aria-label="搜索姓名、拼音首字母、共同持卡人或备注" autocomplete="off">
             </label>
             <div id="boss-stats" class="sr-only" role="status"></div>
-            <div id="boss-list"></div>
+            <div id="boss-list"><button id="more-bosses" hidden>加载更多老板</button></div>
             <div id="empty-list">
                 {{empty}}
                 <strong>还没有老板</strong><p>输入姓名，添加第一位老板</p>
@@ -66,7 +77,6 @@
                 <h2><span class="badge mint">[icon:wallet]</span>消费与充值</h2>
                 <button class="text" id="view-history-btn">[icon:history]查看历史</button>
             </div>
-            <p class="warning" id="history-warning" role="status" hidden></p>
             <div class="field">
                 <label for="operation-amount">金额</label>
                 <div class="row">
@@ -139,7 +149,10 @@
             </div>
         </section>
         <section class="panel backup">
-            <h2><span class="badge sky">[icon:backup]</span>数据备份</h2>
+            <div class="title">
+                <h2><span class="badge sky">[icon:backup]</span>数据备份</h2>
+                <button class="text" id="open-storage" aria-haspopup="dialog">存储与恢复</button>
+            </div>
             <div class="row">
                 <button id="export-data-btn" class="sky">[icon:download]导出数据</button>
                 <button id="import-data-btn">[icon:upload]导入数据</button>
@@ -147,8 +160,8 @@
         </section>
     </aside>
 </main>
-<footer class="frame">
-    <span id="storage-state"><i></i>数据自动保存在本机</span>
+<footer class="frame" hidden>
+    <span id="storage-state"><i></i>本机账本</span>
     <span>定制联系 srhovo</span>
 </footer>
 {{dialogs}}

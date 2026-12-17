@@ -342,6 +342,18 @@ nav button { min-height: 42px; background: white; border-color: var(--line); }
 body > footer { display: flex; justify-content: space-between; gap: 12px; padding: 20px 4px calc(22px + env(safe-area-inset-bottom)); color: var(--subtle); font-size: 13px; }
 #storage-state { display: flex; gap: 9px; align-items: center; }
 #storage-state i { width: 7px; height: 7px; border-radius: 50%; background: #59b59a; box-shadow: 0 0 0 4px #dff2ed; }
+#startup { width: min(480px, 92%); margin: 12vh auto; }
+#startup-message { margin-block: 10px; overflow-wrap: anywhere; }
+#startup-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+#more-bosses { width: 100%; margin-top: 8px; }
+#storage-state { overflow-wrap: anywhere; }
+#storage-state.danger { color: var(--red); }
+body > footer > span:last-child { flex: none; }
+#storage-modal .body button { margin-top: 10px; }
+#open-storage { white-space: nowrap; }
+.backup .title { flex-wrap: wrap; gap: 4px; }
+.backup #open-storage { flex: none; }
+body[aria-busy=true] { cursor: progress; }
 
 body.modal-open { overflow: hidden; }
 dialog {
@@ -587,7 +599,18 @@ dialog #status-bar { position: absolute; top: 10px; max-width: calc(100% - 98px)
 <symbol id="i-paste" viewBox="0 0 24 24"><path d="M9 5H6q-2 0-2 2v12q0 2 2 2h12q2 0 2-2V7q0-2-2-2h-3M9 3h6v4H9Zm0 9h6m-6 4h4"/></symbol>
 <symbol id="i-crown" viewBox="0 0 24 24"><path d="M3 6l5 4 4-7 4 7 5-4-2 11H5ZM6 21h12"/></symbol>
 <symbol id="i-card" viewBox="0 0 24 24"><path d="M4 5h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V7q0-2 2-2ZM2 10h20M6 15h3"/></symbol></svg>
-<header class="topbar">
+<section id="startup" class="panel" role="status">
+    <h2>正在打开本机账本…</h2>
+    <p id="startup-message"></p>
+    <div id="startup-actions" hidden>
+        <button class="primary" id="reload-ledger">重新打开</button>
+        <button id="rescue-checkpoint" hidden>下载导入前备份</button>
+        <button id="rescue-legacy">下载旧版原始数据</button>
+        <label class="button lavender" for="rescue-file" id="rescue-label">从备份恢复</label>
+        <input class="sr-only" id="rescue-file" type="file" accept=".json,.txt" disabled>
+    </div>
+</section>
+<header class="topbar" hidden>
     <div class="frame bar">
         <h1><span class="logo"><svg class="icon" aria-hidden="true"><use href="#i-crown"/></svg></span>老板扣卡管理系统</h1>
         <nav aria-label="系统设置">
@@ -600,18 +623,18 @@ dialog #status-bar { position: absolute; top: 10px; max-width: calc(100% - 98px)
         </nav>
     </div>
 </header>
-<main class="workspace frame">
+<main class="workspace frame" hidden>
     <section class="panel directory" aria-label="老板管理">
         <h2><button id="boss-management-title" aria-expanded="true" aria-controls="boss-management-content">
             <span class="badge"><svg class="icon" aria-hidden="true"><use href="#i-users"/></svg></span>老板管理
-            <span class="counter"><span id="boss-count">0</span> / 50</span><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg>
+            <span class="counter"><span id="boss-count">0</span> 位</span><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg>
         </button></h2>
         <div id="boss-management-content">
             <label class="search"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
                 <input id="boss-search" type="search" placeholder="姓名、首字母、持卡人或备注" aria-label="搜索姓名、拼音首字母、共同持卡人或备注" autocomplete="off">
             </label>
             <div id="boss-stats" class="sr-only" role="status"></div>
-            <div id="boss-list"></div>
+            <div id="boss-list"><button id="more-bosses" hidden>加载更多老板</button></div>
             <div id="empty-list">
                 <svg class="directory-art" aria-hidden="true" viewBox="0 0 160 128" fill="none">
     <defs>
@@ -720,7 +743,6 @@ dialog #status-bar { position: absolute; top: 10px; max-width: calc(100% - 98px)
                 <h2><span class="badge mint"><svg class="icon" aria-hidden="true"><use href="#i-wallet"/></svg></span>消费与充值</h2>
                 <button class="text" id="view-history-btn"><svg class="icon" aria-hidden="true"><use href="#i-history"/></svg>查看历史</button>
             </div>
-            <p class="warning" id="history-warning" role="status" hidden></p>
             <div class="field">
                 <label for="operation-amount">金额</label>
                 <div class="row">
@@ -793,7 +815,10 @@ dialog #status-bar { position: absolute; top: 10px; max-width: calc(100% - 98px)
             </div>
         </section>
         <section class="panel backup">
-            <h2><span class="badge sky"><svg class="icon" aria-hidden="true"><use href="#i-backup"/></svg></span>数据备份</h2>
+            <div class="title">
+                <h2><span class="badge sky"><svg class="icon" aria-hidden="true"><use href="#i-backup"/></svg></span>数据备份</h2>
+                <button class="text" id="open-storage" aria-haspopup="dialog">存储与恢复</button>
+            </div>
             <div class="row">
                 <button id="export-data-btn" class="sky"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>导出数据</button>
                 <button id="import-data-btn"><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg>导入数据</button>
@@ -801,8 +826,8 @@ dialog #status-bar { position: absolute; top: 10px; max-width: calc(100% - 98px)
         </section>
     </aside>
 </main>
-<footer class="frame">
-    <span id="storage-state"><i></i>数据自动保存在本机</span>
+<footer class="frame" hidden>
+    <span id="storage-state"><i></i>本机账本</span>
     <span>定制联系 srhovo</span>
 </footer>
 <dialog id="club-modal" aria-labelledby="club-title">
@@ -899,7 +924,7 @@ dialog #status-bar { position: absolute; top: 10px; max-width: calc(100% - 98px)
         <div class="summary caution"><strong>导入前请确认</strong><p id="import-summary-text"></p></div>
         <div>
             <h3>选择备份文件</h3>
-            <p>支持 5 MB 以内的 JSON 或 TXT 文件，确认后才会写入。</p>
+            <p>支持 JSON 或 TXT 文件。确认导入后，本机保留上一次导入前的账本。</p>
             <div class="row file">
                 <input accept=".json,.txt,application/json,text/json,text/plain" class="sr-only" id="import-file-input" type="file">
                 <label class="button sky" for="import-file-input"><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg>选择文件</label>
@@ -945,19 +970,297 @@ dialog #status-bar { position: absolute; top: 10px; max-width: calc(100% - 98px)
     </footer>
 </dialog>
 
+<dialog id="storage-modal" aria-labelledby="storage-title">
+    <header><h2 id="storage-title"><svg class="icon" aria-hidden="true"><use href="#i-backup"/></svg>存储与恢复</h2><button data-close aria-label="关闭"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></header>
+    <div class="body stack">
+        <div class="summary">
+            <strong id="ledger-stats"></strong>
+            <p id="ledger-date"></p>
+            <p id="persistence-state"></p>
+        </div>
+        <div>
+            <h3>本机保护</h3>
+            <p>可申请浏览器持久存储，降低自动清理风险。清除网站数据、卸载或换机仍可能丢失账本，请定期将 JSON 备份保存到本机以外。</p>
+            <button class="lavender" id="persist-ledger">申请持久存储</button>
+        </div>
+        <div>
+            <h3>最近删除</h3>
+            <p id="deleted-details"></p>
+            <button class="mint" id="recover-deleted">恢复老板和流水</button>
+        </div>
+        <div>
+            <h3>上一次导入前的账本</h3>
+            <p id="checkpoint-details"></p>
+            <button class="sky" id="download-checkpoint">下载导入前备份</button>
+        </div>
+    </div>
+    <footer><button class="primary" id="backup-now">导出当前账本</button><button data-close>关闭</button></footer>
+</dialog>
+
 <div id="status-bar" role="status" aria-live="polite" aria-atomic="true" hidden></div>
 <script>
 'use strict';
-// data.js
-// Compatibility limits from the original single-file application.
-const RECORD_LIMIT = 5000;
-const BOSS_LIMIT = 50;
+// storage.js
+// One origin-local ledger. Old localStorage entries are migration sources only.
+// An account has a stable numeric id. Renaming it never rewrites its history.
+const DATABASE = 'srhovo.ccm.ledger';
+const MIGRATED = 'ccm.ledger.initialized';
+const STORES = ['meta', 'accounts', 'records', 'recovery'];
+const conflict = () => new Error('账本已在其他页面更新。请刷新并核对余额后再操作，本次未写入。');
+const inconsistent = () => new Error('账本完整性检查未通过，已停止操作。请保留本机数据并核对备份。');
 
+function storageMessage(error) {
+    switch (error?.name) {
+        case 'QuotaExceededError': return '本机可用存储空间不足，请先导出备份，再释放空间。';
+        case 'SecurityError': return '浏览器禁止本地存储，请检查站点权限或退出私密浏览。';
+        case 'VersionError': return '本机账本已升级，请打开较新版本。';
+        case 'InvalidStateError': return '数据库连接已关闭，请刷新并核对最后一笔记录。';
+        case 'AbortError': return '数据库事务中止，未保存。请检查可用空间并重试。';
+        default: return error?.message || '无法访问本机账本，请检查存储权限。';
+    }
+}
+
+function connectLedger(onClose) {
+    return new Promise((resolve, reject) => {
+        const request = indexedDB.open(DATABASE, 1);
+        let blocked = false;
+        request.onblocked = () => {
+            blocked = true;
+            reject(new Error('其他窗口正在使用旧版账本，请关闭其他窗口后重试。'));
+        };
+        request.onupgradeneeded = event => {
+            if (blocked || event.oldVersion !== 0) return request.transaction.abort();
+            for (const name of STORES) request.result.createObjectStore(name);
+        };
+        request.onerror = () => reject(request.error);
+        request.onsuccess = () => {
+            const db = request.result;
+            if (blocked) return db.close();
+            db.onversionchange = () => { db.close(); onClose(); };
+            db.onclose = onClose;
+            resolve(new LedgerStore(db));
+        };
+    });
+}
+
+// All work is scheduled in request callbacks, without awaiting unrelated work
+// inside a live transaction. Only oncomplete acknowledges a successful write.
+function transaction(db, names, mode, work) {
+    return new Promise((resolve, reject) => {
+        let tx;
+        try {
+            tx = mode === 'readwrite'
+                ? db.transaction(names, mode, { durability: 'strict' })
+                : db.transaction(names, mode);
+        } catch (error) {
+            if (!(error instanceof TypeError) || mode !== 'readwrite') throw error;
+            tx = db.transaction(names, mode);
+        }
+        let result, failure;
+        tx.oncomplete = () => resolve(result);
+        tx.onerror = e => { failure ||= e.target.error; };
+        tx.onabort = () => reject(failure || tx.error || new Error('事务已取消，账本未更改。'));
+        const guard = fn => event => {
+            if (failure) return;
+            try { fn(event?.target.result); }
+            catch (error) {
+                failure = error;
+                tx.abort();
+            }
+        };
+        const stores = Object.fromEntries(names.map(name => [name, tx.objectStore(name)]));
+        guard(() => work(stores, (request, fn) => { request.onsuccess = guard(fn); }, value => { result = value; }))();
+    });
+}
+
+function profile(boss, id, position, count) {
+    const { name, coHolder, totalRecharge, remaining, notes, createdAt, updatedAt } = boss;
+    return { id, position, count, name, coHolder, totalRecharge, remaining, notes, createdAt, updatedAt };
+}
+function recordKeys(id, start, end) {
+    return IDBKeyRange.bound([id, start], [id, end - 1]);
+}
+function validIndex(value) { return Number.isSafeInteger(value) && value >= 0; }
+function validateRow(row) {
+    if (!row || typeof row.name !== 'string' || !row.name || !validIndex(row.id) || !validIndex(row.count) || !validIndex(row.position) ||
+        !Number.isFinite(row.remaining) || row.remaining < 0 || !Number.isFinite(row.totalRecharge) ||
+        row.totalRecharge < 0 || typeof row.coHolder !== 'string' || typeof row.notes !== 'string' ||
+        ['__proto__', 'prototype', 'constructor'].includes(row.name)) throw inconsistent();
+}
+
+class LedgerStore {
+    constructor(db) { this.db = db; }
+
+    // Load just the directory. The read transaction checks both active and
+    // recoverable rows so a partial ledger never boots as an empty one.
+    load() {
+        return transaction(this.db, STORES, 'readonly', (s, read, done) => {
+            read(s.meta.get('head'), head => {
+                if (!head) {
+                    for (const name of STORES) read(s[name].count(), n => { if (n) throw inconsistent(); });
+                    return done(null);
+                }
+                if (!validIndex(head.version) || !head.version || !validIndex(head.next) ||
+                    typeof head.config?.clubName !== 'string' || !Array.isArray(head.config.separatorSettings?.multipleSeparators) ||
+                    !Array.isArray(head.config.separatorSettings?.separatorSchemes)) throw inconsistent();
+                const bosses = Object.create(null);
+                const ids = new Set();
+                let total = 0;
+                if (head.deleted) {
+                    validateRow(head.deleted);
+                    ids.add(head.deleted.id);
+                }
+                read(s.accounts.getAll(), rows => {
+                    if (rows.length !== head.bossCount) throw inconsistent();
+                    for (const row of rows.sort((a, b) => a.position - b.position)) {
+                        validateRow(row);
+                        if (ids.has(row.id) || row.id >= head.next || row.position >= head.next || bosses[row.name]) throw inconsistent();
+                        ids.add(row.id);
+                        bosses[row.name] = row;
+                        total += row.count;
+                    }
+                    if (total !== head.recordCount) throw inconsistent();
+                    done({ head, bosses });
+                });
+                read(s.records.count(), n => {
+                    if (n !== head.recordCount + (head.deleted?.count || 0)) throw inconsistent();
+                });
+            });
+        });
+    }
+
+    // All writers, including imports, compare the revision inside the same
+    // readwrite transaction that mutates balances. A stale tab cannot win.
+    write(version, change) {
+        const names = change.type === 'config' ? ['meta'] : STORES;
+        return transaction(this.db, names, 'readwrite', (s, read, done) => {
+            read(s.meta.get('head'), current => {
+                if (version === 0 ? current !== undefined : current?.version !== version) throw conflict();
+                if (!current && change.type !== 'replace') throw inconsistent();
+                const head = { ...current, version: version + 1, savedAt: new Date().toISOString() };
+                let row;
+                switch (change.type) {
+                    case 'replace': {
+                        const { config, bosses, previous } = change;
+                        if (current) {
+                            if (!previous) throw inconsistent();
+                            s.recovery.put(previous, 'beforeImport');
+                            head.backupAt = head.savedAt;
+                            s.accounts.clear();
+                            s.records.clear();
+                        }
+                        Object.assign(head, { config, bossCount: 0, recordCount: 0, next: 1, deleted: null });
+                        const directory = Object.create(null);
+                        for (const boss of Object.values(bosses)) {
+                            const id = head.next++;
+                            const account = profile(boss, id, id, boss.records.length);
+                            validateRow(account);
+                            s.accounts.add(account, account.name);
+                            boss.records.forEach((record, i) => s.records.add(record, [id, i]));
+                            directory[account.name] = account;
+                            head.bossCount++;
+                            head.recordCount += account.count;
+                        }
+                        done({ head, bosses: directory });
+                        break;
+                    }
+                    case 'config':
+                        head.config = change.config;
+                        break;
+                    case 'put': {
+                        const { old, boss, record } = change;
+                        const id = old ? old.id : head.next++;
+                        const moved = old && old.name !== boss.name;
+                        const position = moved ? head.next++ : old?.position ?? id;
+                        const count = old?.count || 0;
+                        row = profile(boss, id, position, count + (record ? 1 : 0));
+                        validateRow(row);
+                        if (moved) s.accounts.delete(old.name);
+                        if (!old || moved) s.accounts.add(row, row.name);
+                        else s.accounts.put(row, row.name);
+                        if (!old) head.bossCount++;
+                        if (record) {
+                            s.records.add(record, [id, count]);
+                            head.recordCount++;
+                        }
+                        break;
+                    }
+                    case 'delete': {
+                        const prior = head.deleted;
+                        if (prior?.count) s.records.delete(recordKeys(prior.id, 0, prior.count));
+                        head.deleted = change.old;
+                        s.accounts.delete(change.old.name);
+                        head.bossCount--;
+                        head.recordCount -= change.old.count;
+                        break;
+                    }
+                    case 'restore':
+                        if (!head.deleted) throw inconsistent();
+                        row = { ...head.deleted, position: head.next++ };
+                        s.accounts.add(row, row.name);
+                        head.bossCount++;
+                        head.recordCount += row.count;
+                        head.deleted = null;
+                        break;
+                    default: throw inconsistent();
+                }
+                s.meta.put(head, 'head');
+                if (change.type !== 'replace') done({ head, row });
+            });
+        });
+    }
+
+    // A range must contain exactly the expected number of records. Verify the
+    // revision on every read, including each page of history.
+    history(version, row, start, end) {
+        if (end <= start) return Promise.resolve([]);
+        return transaction(this.db, ['meta', 'records'], 'readonly', (s, read, done) => {
+            read(s.meta.get('head'), head => { if (head?.version !== version) throw conflict(); });
+            read(s.records.getAll(recordKeys(row.id, start, end)), records => {
+                if (records.length !== end - start) throw inconsistent();
+                done(records);
+            });
+        });
+    }
+
+    snapshot(version, rows) {
+        return transaction(this.db, ['meta', 'records'], 'readonly', (s, read, done) => {
+            read(s.meta.get('head'), head => {
+                if (head?.version !== version) throw conflict();
+                const bosses = Object.create(null);
+                for (const row of rows) {
+                    const { name, coHolder, totalRecharge, remaining, notes, createdAt, updatedAt } = row;
+                    const boss = { name, coHolder, totalRecharge, remaining, notes, records: [], createdAt, updatedAt };
+                    bosses[name] = boss;
+                    if (!row.count) continue;
+                    read(s.records.getAll(recordKeys(row.id, 0, row.count)), records => {
+                        if (records.length !== row.count) throw inconsistent();
+                        boss.records = records;
+                    });
+                }
+                done(bosses);
+            });
+        });
+    }
+
+    beforeImport(version) {
+        return transaction(this.db, ['meta', 'recovery'], 'readonly', (s, read, done) => {
+            if (version !== undefined) {
+                read(s.meta.get('head'), head => { if (head?.version !== version) throw conflict(); });
+            }
+            read(s.recovery.get('beforeImport'), text => {
+                if (!text) throw inconsistent();
+                done(text);
+            });
+        });
+    }
+}
+
+// data.js
 class CardData {
     constructor() {
-        this.bosses = {};
+        this.bosses = Object.create(null);
         this.currentBoss = null;
-        this.dataWarnings = [];
         this.lastImportError = '';
         this.config = {
             clubName: "𝑺𝒆𝒆·𝑪𝑳𝑼𝑩",
@@ -980,7 +1283,8 @@ class CardData {
             }
         };
         this.defaultConfig = this.cloneData(this.config);
-        this.loadData();
+        this.pendingSettings = Promise.resolve();
+        this.busy = false;
     }
 
     cloneData(value) {
@@ -1018,45 +1322,6 @@ class CardData {
         return (normalized === null ? 0 : normalized).toFixed(digits);
     }
 
-    restoreStorageValue(key, value) {
-        try {
-            if (value === null || value === undefined) localStorage.removeItem(key);
-            else localStorage.setItem(key, value);
-        } catch (error) {
-            console.error(`恢复存储 ${key} 失败:`, error);
-        }
-    }
-
-    getStorageValue(key) {
-        try { return localStorage.getItem(key); }
-        catch (error) {
-            this.dataWarnings.push(`${key} 无法读取，已使用内存数据继续运行`);
-            console.error(`读取存储 ${key} 失败:`, error);
-            return null;
-        }
-    }
-
-    safeParseStorage(key, fallback) {
-        let raw = null;
-        try {
-            raw = this.getStorageValue(key);
-            if (raw === null) return this.cloneData(fallback);
-            return JSON.parse(raw);
-        } catch (error) {
-            if (raw !== null) {
-                const backupKey = `${key}_corrupt_${Date.now()}`;
-                try {
-                    localStorage.setItem(backupKey, raw);
-                    this.dataWarnings.push(`${key} 数据损坏，已使用安全默认值并保留损坏副本`);
-                } catch {
-                    this.dataWarnings.push(`${key} 数据损坏，无法保留副本，请检查存储空间`);
-                }
-            }
-            console.error(`读取 ${key} 失败:`, error);
-            return this.cloneData(fallback);
-        }
-    }
-
     normalizeSeparatorScheme(raw, fallback = null, strict = false) {
         if (!this.isPlainObject(raw)) {
             if (strict) throw new Error('分隔符方案格式无效');
@@ -1088,7 +1353,7 @@ class CardData {
             if (strict) throw new Error('分隔符设置格式无效');
             return fallback;
         }
-        const result = fallback;
+        const result = { ...fallback };
         if (raw.mode !== undefined) {
             if (!['single', 'multiple'].includes(raw.mode)) {
                 if (strict) throw new Error('分隔符模式无效');
@@ -1109,22 +1374,20 @@ class CardData {
                 if (strict) throw new Error('分隔符方案库格式无效');
             } else {
                 const schemes = [];
-                raw.separatorSchemes.slice(0, 100).forEach(item => {
+                const ids = new Set();
+                raw.separatorSchemes.forEach(item => {
                     const normalized = this.normalizeSeparatorScheme(item, null, strict);
-                    if (normalized && !schemes.some(current => current.id === normalized.id)) schemes.push(normalized);
+                    if (normalized && !ids.has(normalized.id)) {
+                        ids.add(normalized.id);
+                        schemes.push(normalized);
+                    }
                 });
                 result.separatorSchemes = schemes;
             }
         }
-        // Preserve the legacy fallback to the first scheme when a nonempty
-        // external library omits "default". An empty list cannot be applied.
-        if (!result.separatorSchemes.length) {
-            if (strict) throw new Error('分隔符方案库不能为空');
-            result.separatorSchemes = this.cloneData(this.defaultConfig.separatorSettings.separatorSchemes);
+        if (!result.separatorSchemes.some(item => item.id === 'default')) {
+            result.separatorSchemes.unshift(fallback.separatorSchemes[0]);
         }
-        const first = result.separatorSchemes[0];
-        const defaultScheme = this.normalizeSeparatorScheme(first, first);
-        if (!result.separatorSchemes.some(item => item.id === 'default')) result.separatorSchemes.unshift(defaultScheme);
         const requestedId = this.normalizeText(raw.currentSchemeId || result.currentSchemeId, 80);
         result.currentSchemeId = result.separatorSchemes.some(item => item.id === requestedId) ? requestedId : 'default';
         return result;
@@ -1160,7 +1423,7 @@ class CardData {
             note: this.normalizeText(raw.note || '', 1000, false),
             timestamp: this.normalizeText(raw.timestamp || new Date().toLocaleString('zh-CN'), 80)
         };
-        if (raw.project !== undefined) record.project = this.normalizeText(raw.project, 2000, false);
+        if (raw.project !== undefined) record.project = String(raw.project ?? '');
         for (const field of ['before', 'after']) {
             if (raw[field] !== undefined) {
                 const value = this.parseMoney(raw[field], { allowZero: true });
@@ -1191,7 +1454,7 @@ class CardData {
         if (raw.records !== undefined && !Array.isArray(raw.records)) {
             if (strict) throw new Error(`老板 ${name} 交易记录格式无效`);
         }
-        const records = (Array.isArray(raw.records) ? raw.records : []).slice(0, RECORD_LIMIT).map(item => this.normalizeRecord(item, strict)).filter(Boolean);
+        const records = (Array.isArray(raw.records) ? raw.records : []).map(item => this.normalizeRecord(item, strict)).filter(Boolean);
         return {
             name,
             coHolder: this.normalizeText(raw.coHolder ?? '🈚️', 120, false),
@@ -1210,9 +1473,8 @@ class CardData {
             return {};
         }
         const keys = Object.keys(raw);
-        if (strict && keys.length > BOSS_LIMIT) throw new Error('老板数量超过上限');
-        const result = {};
-        keys.slice(0, BOSS_LIMIT).forEach(key => {
+        const result = Object.create(null);
+        keys.forEach(key => {
             const boss = this.normalizeBoss(raw[key], key, strict);
             if (!boss) return;
             if (Object.prototype.hasOwnProperty.call(result, boss.name)) {
@@ -1224,77 +1486,94 @@ class CardData {
         return result;
     }
 
-    oversizedHistories(bosses) {
-        if (!this.isPlainObject(bosses)) return 0;
-        return Object.values(bosses).filter(boss =>
-            Array.isArray(boss?.records) && boss.records.length > RECORD_LIMIT
-        ).length;
-    }
-
-    loadData() {
-        this.hasSavedBosses = false;
-        const savedConfig = this.safeParseStorage('clubCardConfig', this.defaultConfig);
-        const savedBosses = this.safeParseStorage('clubCardBosses', {});
-        if (this.oversizedHistories(savedBosses)) {
-            this.dataWarnings.push('部分历史超出上限，每位老板仅读入前 5,000 条记录');
-        }
-        this.config = this.normalizeConfig(savedConfig, false);
-        this.bosses = this.normalizeBosses(savedBosses, false);
-        if (this.currentBoss && !this.bosses[this.currentBoss]) this.currentBoss = null;
-        return this.bosses;
-    }
-
-    // Only the baseline two keys are durable. Revert the first write if the
-    // second fails. No JSON roundtrip of every history on a settings-only edit.
-    saveData(scope = 'both') {
-        const configKey = 'clubCardConfig';
-        const bossesKey = 'clubCardBosses';
-        let oldConfig;
-        let wroteConfig = false;
-        try {
-            oldConfig = localStorage.getItem(configKey);
-            const config = JSON.stringify(this.config);
-            const writeBosses = scope !== 'config' || !this.hasSavedBosses || localStorage.getItem(bossesKey) === null;
-            const bosses = writeBosses ? JSON.stringify(this.bosses) : null;
-            if (config !== oldConfig) {
-                localStorage.setItem(configKey, config);
-                wroteConfig = true;
+    async initialize(onClose) {
+        this.store = await connectLedger(onClose);
+        let state = await this.store.load();
+        if (!state) {
+            this.emptyDatabase = true;
+            if (localStorage.getItem(MIGRATED)) {
+                throw new Error('检测到以前的迁移标记，但当前账本不存在。为避免回退到过期余额，请从最新备份恢复。');
             }
-            if (writeBosses) localStorage.setItem(bossesKey, bosses);
-            this.hasSavedBosses = true;
-            this.lastSaveError = '';
-            return true;
-        } catch (error) {
-            if (wroteConfig) this.restoreStorageValue(configKey, oldConfig);
-            this.lastSaveError = error.message || '未知错误';
-            return false;
+            const config = localStorage.getItem('clubCardConfig');
+            const bosses = localStorage.getItem('clubCardBosses');
+            let initial;
+            try {
+                initial = {
+                    config: this.normalizeConfig(config === null ? this.defaultConfig : JSON.parse(config), true),
+                    bosses: this.normalizeBosses(bosses === null ? {} : JSON.parse(bosses), true)
+                };
+            } catch (error) {
+                throw new Error('旧数据未通过校验，原件已保留。' + error.message);
+            }
+            // A second tab can open concurrently. The version check happens
+            // inside the write transaction, so only one migration can commit.
+            try {
+                state = await this.store.write(0, { type: 'replace', ...initial });
+            } catch (error) {
+                state = await this.store.load();
+                if (!state) throw error;
+            }
+            this.migrated = config !== null || bosses !== null;
+            this.emptyDatabase = false;
+        }
+        this.accept(state);
+        this.markInitialized();
+    }
+
+    markInitialized() {
+        try { localStorage.setItem(MIGRATED, '1'); }
+        catch { this.markerUnavailable = true; }
+    }
+
+    accept({ head, bosses, row }, old) {
+        this.head = head;
+        this.config = head.config;
+        if (bosses) this.bosses = bosses;
+        if (old && old.name !== row?.name) {
+            delete this.bosses[old.name];
+            if (this.currentBoss === old.name) this.currentBoss = row?.name ?? null;
+        }
+        if (row) this.bosses[row.name] = row;
+        if (this.currentBoss && !this.bosses[this.currentBoss]) this.currentBoss = null;
+    }
+
+    // Staged changes are invisible until the database transaction completes.
+    async commit(change) {
+        if (this.busy) throw new Error('正在保存，请稍后操作。');
+        if (!this.head || this.closed) throw new Error('账本未就绪，请刷新后核对。');
+        this.busy = true;
+        let committed = false;
+        try {
+            this.onBusy?.(true, change.type);
+            const version = this.head.version;
+            if (change.type === 'replace') change.previous = await this.exportData();
+            const state = await this.store.write(version, change);
+            this.accept(state, change.old);
+            committed = true;
+        } finally {
+            this.busy = false;
+            this.onBusy?.(false, change.type, committed);
         }
     }
 
-    exportData() {
+    async exportData() {
+        const { config, version } = this.head;
+        const bosses = await this.store.snapshot(version, Object.values(this.bosses));
         return JSON.stringify({
-            schemaVersion: 1,
-            app: 'CCM',
-            config: this.config,
-            bosses: this.bosses,
-            exportTime: new Date().toISOString()
+            schemaVersion: 1, app: 'CCM', config, bosses, exportTime: new Date().toISOString()
         }, null, 2);
     }
 
-    getDataStats(bosses = this.bosses) {
-        const names = Object.keys(bosses);
-        let recordCount = 0;
-        names.forEach(name => {
-            const boss = bosses[name];
-            if (boss && Array.isArray(boss.records)) recordCount += boss.records.length;
-        });
-        return { bossCount: names.length, recordCount };
+    getDataStats(bosses) {
+        if (!bosses) return { bossCount: this.head.bossCount, recordCount: this.head.recordCount };
+        const rows = Object.values(bosses);
+        return { bossCount: rows.length, recordCount: rows.reduce((n, b) => n + b.records.length, 0) };
     }
 
     // Use the same strict normalizers for preflight and commit. Preview never
     // touches storage, the selection or the running configuration.
     decodeBackup(text, preview = false) {
-        const data = JSON.parse(text);
+        const data = JSON.parse(text.replace(/^\uFEFF/, ''));
         if (!this.isPlainObject(data)) throw new Error(preview ? '内容必须是对象' : '导入内容必须是对象');
         if (data.schemaVersion !== undefined && (!Number.isInteger(data.schemaVersion) || data.schemaVersion > 1)) {
             throw new Error(preview ? `不支持的备份版本 ${data.schemaVersion}` : '不支持的备份版本');
@@ -1304,32 +1583,28 @@ class CardData {
         }
         return {
             config: this.normalizeConfig(data.config, true),
-            bosses: this.normalizeBosses(data.bosses, true),
-            ...(preview ? { truncated: this.oversizedHistories(data.bosses) } : {})
+            bosses: this.normalizeBosses(data.bosses, true)
         };
     }
 
     validateImportPayload(text) {
         if (typeof text !== 'string' || !text.trim()) return { ok: false, message: '内容为空' };
         try {
-            const { bosses, truncated } = this.decodeBackup(text, true);
-            return { ok: true, message: '格式校验通过', ...this.getDataStats(bosses), ...(truncated ? { truncated } : {}) };
+            const { bosses } = this.decodeBackup(text, true);
+            return { ok: true, message: '格式校验通过', ...this.getDataStats(bosses) };
         } catch (error) {
             return { ok: false, message: error.message || 'JSON 解析失败' };
         }
     }
 
-    importData(text) {
-        const previous = { config: this.config, bosses: this.bosses, currentBoss: this.currentBoss };
+    async importData(text) {
         try {
-            Object.assign(this, this.decodeBackup(text));
-            if (!this.currentBoss || !Object.hasOwn(this.bosses, this.currentBoss)) this.currentBoss = null;
-            if (!this.saveData()) throw new Error('写入本地存储失败');
+            const data = this.decodeBackup(text);
+            await this.commit({ type: 'replace', ...data });
             this.lastImportError = '';
             return true;
         } catch (error) {
-            Object.assign(this, previous);
-            this.lastImportError = error.message || '未知错误';
+            this.lastImportError = storageMessage(error);
             return false;
         }
     }
@@ -1345,28 +1620,23 @@ class BossManager extends CardData {
         this.collator = new Intl.Collator('zh-CN-u-co-pinyin');
     }
 
-    addBoss(name, coHolder = '🈚️', initialBalance = 0, notes = '') {
+    async addBoss(name, coHolder = '🈚️', initialBalance = 0, notes = '') {
         const cleanName = this.normalizeText(name, 80);
         if (!cleanName) return { success: false, message: '老板姓名不能为空' };
         if (['__proto__', 'prototype', 'constructor'].includes(cleanName)) return { success: false, message: '老板姓名无效' };
         const balance = this.parseMoney(initialBalance, { allowZero: true });
         if (balance === null) return { success: false, message: '初始余额必须是有效的非负金额' };
-        if (this.getBossCount() >= BOSS_LIMIT) return { success: false, message: '老板数量已达上限（50个），无法添加新老板' };
         if (cleanName in this.bosses) return { success: false, message: `老板 "${cleanName}" 已存在` };
-        this.bosses[cleanName] = {
+        const boss = {
             name: cleanName,
             coHolder: this.normalizeText(coHolder, 120, false),
             totalRecharge: balance,
             remaining: balance,
             notes: this.normalizeText(notes, 1000, false),
-            records: [],
             createdAt: new Date().toISOString(),
             updatedAt: new Date().toISOString()
         };
-        if (!this.saveData()) {
-            delete this.bosses[cleanName];
-            return { success: false, message: '保存失败，未添加老板' };
-        }
+        await this.commit({ type: 'put', boss });
         return { success: true, message: `老板 "${cleanName}" 添加成功`, boss: this.bosses[cleanName] };
     }
 
@@ -1409,7 +1679,7 @@ class BossManager extends CardData {
         return this.initials.get(boss);
     }
 
-    updateBoss(oldName, newData) {
+    async updateBoss(oldName, newData) {
         if (!this.findBossByName(oldName)) return { success: false, message: '老板不存在' };
         const boss = this.bosses[oldName];
         const nextName = this.normalizeText(newData.name || oldName, 80);
@@ -1425,32 +1695,24 @@ class BossManager extends CardData {
             name: nextName,
             coHolder: newData.coHolder !== undefined ? this.normalizeText(newData.coHolder, 120, false) : boss.coHolder,
             notes: newData.notes !== undefined ? this.normalizeText(newData.notes, 1000, false) : boss.notes,
-            records: Array.isArray(boss.records) ? [...boss.records] : [],
             updatedAt: new Date().toISOString()
         };
+        let record;
         if (nextBalance !== undefined) {
             const balanceDiff = this.roundMoney(nextBalance - target.remaining);
             const nextTotal = this.roundMoney(target.totalRecharge + balanceDiff);
-            if (balanceDiff === null || nextTotal === null || nextTotal < 0) return { success: false, message: '余额调整会产生无效金额' };
+            if (balanceDiff === null || nextTotal === null || nextTotal < 0 || nextTotal > 1e12) return { success: false, message: '余额调整会产生无效金额' };
             const before = target.remaining;
             target.totalRecharge = nextTotal;
             target.remaining = nextBalance;
             if (balanceDiff !== 0) {
-                target.records.push({
+                record = {
                     type: '余额调整', amount: Math.abs(balanceDiff), note: `余额调整为 ${nextBalance}`,
                     timestamp: new Date().toLocaleString('zh-CN'), before, after: nextBalance
-                });
+                };
             }
         }
-        const snapshot = { ...this.bosses };
-        if (nextName !== oldName) delete this.bosses[oldName];
-        this.bosses[nextName] = target;
-        if (this.currentBoss === oldName) this.currentBoss = nextName;
-        if (!this.saveData()) {
-            this.bosses = snapshot;
-            if (this.currentBoss === nextName) this.currentBoss = oldName;
-            return { success: false, message: '保存失败，老板信息未修改' };
-        }
+        await this.commit({ type: 'put', old: boss, boss: target, record });
         return {
             success: true,
             message: nextName !== oldName ? `老板信息已更新（姓名从 "${oldName}" 改为 "${nextName}"）` : '老板信息已更新',
@@ -1458,17 +1720,9 @@ class BossManager extends CardData {
         };
     }
 
-    deleteBoss(name) {
+    async deleteBoss(name) {
         if (!this.findBossByName(name)) return { success: false, message: "老板不存在" };
-        const snapshot = { ...this.bosses };
-        const selected = this.currentBoss;
-        delete this.bosses[name];
-        if (this.currentBoss === name) this.currentBoss = null;
-        if (!this.saveData()) {
-            this.bosses = snapshot;
-            this.currentBoss = selected;
-            return { success: false, message: '保存失败，未删除老板' };
-        }
+        await this.commit({ type: 'delete', old: this.bosses[name] });
         return { success: true, message: `老板 "${name}" 已删除` };
     }
 
@@ -1485,52 +1739,50 @@ class BossManager extends CardData {
     }
 
     getBossCount() {
-        return Object.keys(this.bosses).length;
+        return this.head.bossCount;
     }
 
-    // Transactions append at most one record and mutate scalar fields.
-    // Keep a constant-size rollback checkpoint, even for a long history.
-    checkpoint(boss) {
-        const previous = { ...boss };
-        const count = boss.records.length;
-        return () => {
-            boss.records.length = count;
-            Object.assign(boss, previous);
-        };
+    async restoreDeleted() {
+        const deleted = this.head.deleted;
+        if (!deleted) throw new Error('没有可恢复的老板');
+        if (this.findBossByName(deleted.name)) throw new Error('已存在同名老板，请先修改现有老板的姓名。');
+        await this.commit({ type: 'restore' });
+        return deleted.name;
     }
 
-    recharge(amount, note = '') {
+    async recharge(amount, note = '') {
         if (!this.currentBoss) return false;
         const value = this.parseMoney(amount);
         if (value === null) return false;
-        const boss = this.bosses[this.currentBoss];
-        const rollback = this.checkpoint(boss);
+        const old = this.bosses[this.currentBoss];
+        const boss = { ...old };
         const before = boss.remaining;
         boss.totalRecharge = this.roundMoney(boss.totalRecharge + value);
         boss.remaining = this.roundMoney(boss.remaining + value);
-        boss.records.push({
+        if (this.parseMoney(boss.totalRecharge, { allowZero: true }) === null ||
+            this.parseMoney(boss.remaining, { allowZero: true }) === null) throw new Error('充值后金额超出可保存范围');
+        const record = {
             type: '充值', amount: value, note: this.normalizeText(note || '充值', 1000, false),
             timestamp: new Date().toLocaleString('zh-CN'), before, after: boss.remaining
-        });
+        };
         boss.updatedAt = new Date().toISOString();
-        if (this.saveData()) return true;
-        rollback();
-        return false;
+        await this.commit({ type: 'put', old, boss, record });
+        return true;
     }
 
-    consume({ amount, project, note }) {
+    async consume({ amount, project, note }) {
         if (!this.currentBoss) return { success: false, message: '请先选择老板' };
         const hasProjects = this.currentProjects.length > 0;
         const consumedAmount = hasProjects ? this.getCurrentProjectsTotal() : this.parseMoney(amount);
         if (consumedAmount === null || consumedAmount <= 0) {
             return { success: false, message: hasProjects ? '消费项目金额无效' : '请输入有效的金额' };
         }
-        const boss = this.bosses[this.currentBoss];
-        const rollback = this.checkpoint(boss);
+        const old = this.bosses[this.currentBoss];
+        const boss = { ...old };
         if (boss.remaining < consumedAmount) return { success: false, message: '余额不足，消费失败' };
         const before = boss.remaining;
         boss.remaining = this.roundMoney(boss.remaining - consumedAmount);
-        boss.records.push({
+        const record = {
             type: '消费',
             amount: consumedAmount,
             project: hasProjects
@@ -1540,187 +1792,138 @@ class BossManager extends CardData {
             timestamp: new Date().toLocaleString('zh-CN'),
             before,
             after: boss.remaining
-        });
+        };
         boss.updatedAt = new Date().toISOString();
-        if (!this.saveData()) {
-            rollback();
-            return { success: false, message: '保存失败，消费未完成' };
-        }
+        await this.commit({ type: 'put', old, boss, record });
         return { success: true, message: `消费成功: ${this.formatMoney(consumedAmount)}元`, amount: consumedAmount };
     }
 
-    updateBossInfo(coHolder, note = '') {
+    async updateBossInfo(coHolder, note = '') {
         if (!this.currentBoss) return false;
-        const boss = this.bosses[this.currentBoss];
-        const rollback = this.checkpoint(boss);
+        const old = this.bosses[this.currentBoss];
+        const boss = { ...old };
         boss.coHolder = this.normalizeText(coHolder, 120, false);
+        let record;
         if (note) {
-            boss.records.push({
+            record = {
                 type: '信息更新', amount: 0, note: this.normalizeText(note, 1000, false),
                 timestamp: new Date().toLocaleString('zh-CN')
-            });
+            };
         }
         boss.updatedAt = new Date().toISOString();
-        if (this.saveData()) return true;
-        rollback();
-        return false;
-    }
-
-    // Club and separator settings
-    toggleSeparatorLock() {
-        const settings = this.config.separatorSettings;
-        const previous = settings.locked;
-        settings.locked = !previous;
-        if (!this.saveData('config')) {
-            settings.locked = previous;
-            return previous;
-        }
-        return settings.locked;
-    }
-
-    updateSeparatorSettings(mode, value) {
-        const settings = this.config.separatorSettings;
-        if (settings.locked || !['single', 'multiple'].includes(mode)) return false;
-        const snapshot = this.cloneData(settings);
-        settings.mode = mode;
-        if (mode === 'single') {
-            settings.singleSeparator = this.normalizeText(value, 20, false) || '🪻';
-        } else {
-            const rawList = Array.isArray(value) ? value : String(value ?? '').split(' ');
-            const list = rawList.map(item => this.normalizeText(item, 20, false)).filter(Boolean).slice(0, 50);
-            settings.multipleSeparators = list.length ? list : ['🪻'];
-        }
-        if (!this.saveData('config')) {
-            this.config.separatorSettings = snapshot;
-            return false;
-        }
+        await this.commit({ type: 'put', old, boss, record });
         return true;
     }
 
-    addSeparatorScheme(name, mode, singleSeparator, multipleSeparators) {
-        if (this.config.separatorSettings.locked) return null;
-        const settings = this.config.separatorSettings;
-        const snapshot = this.cloneData(settings);
-        const schemeId = `scheme_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-        const scheme = this.normalizeSeparatorScheme({
-            id: schemeId,
-            name: name || `${mode === 'single' ? '统一' : '逐个'}表情包方案`,
-            mode,
-            singleSeparator,
-            multipleSeparators,
-            timestamp: new Date().toLocaleString('zh-CN')
-        }, null, false);
-        if (!scheme) return null;
-        settings.separatorSchemes.push(scheme);
-        if (!this.saveData('config')) {
-            this.config.separatorSettings = snapshot;
-            return null;
-        }
-        return scheme;
-    }
 
-    updateSeparatorScheme(schemeId, name, mode, singleSeparator, multipleSeparators) {
-        const settings = this.config.separatorSettings;
-        if (settings.locked || schemeId === 'default') return false;
-        const index = settings.separatorSchemes.findIndex(item => item.id === schemeId);
-        if (index < 0) return false;
-        const snapshot = this.cloneData(settings);
-        const updated = this.normalizeSeparatorScheme({
-            ...settings.separatorSchemes[index],
-            name,
-            mode,
-            singleSeparator,
-            multipleSeparators,
-            timestamp: new Date().toLocaleString('zh-CN')
-        }, settings.separatorSchemes[index], false);
-        if (!updated) return false;
-        settings.separatorSchemes[index] = updated;
-        if (settings.currentSchemeId === schemeId) {
-            settings.mode = updated.mode;
-            settings.singleSeparator = updated.singleSeparator;
-            settings.multipleSeparators = [...updated.multipleSeparators];
-        }
-        if (!this.saveData('config')) {
-            this.config.separatorSettings = snapshot;
-            return false;
-        }
-        return true;
-    }
-
-    deleteSeparatorScheme(schemeId) {
-        const settings = this.config.separatorSettings;
-        if (settings.locked || schemeId === 'default') return false;
-        const index = settings.separatorSchemes.findIndex(item => item.id === schemeId);
-        if (index < 0) return false;
-        const snapshot = this.cloneData(settings);
-        const deletingCurrent = settings.currentSchemeId === schemeId;
-        settings.separatorSchemes.splice(index, 1);
-        if (deletingCurrent) {
-            const fallback = settings.separatorSchemes.find(item => item.id === 'default') || settings.separatorSchemes[0];
-            if (!fallback) {
-                this.config.separatorSettings = snapshot;
-                return false;
-            }
-            settings.currentSchemeId = fallback.id;
-            settings.mode = fallback.mode;
-            settings.singleSeparator = fallback.singleSeparator;
-            settings.multipleSeparators = [...fallback.multipleSeparators];
-        }
-        if (!this.saveData('config')) {
-            this.config.separatorSettings = snapshot;
-            return false;
-        }
-        return true;
-    }
-
-    applySeparatorScheme(schemeId) {
-        const settings = this.config.separatorSettings;
-        if (settings.locked) return false;
-        const scheme = settings.separatorSchemes.find(item => item.id === schemeId);
-        if (!scheme) return false;
-        const snapshot = this.cloneData(settings);
-        settings.mode = scheme.mode;
-        settings.singleSeparator = scheme.singleSeparator;
-        settings.multipleSeparators = [...scheme.multipleSeparators];
-        settings.currentSchemeId = schemeId;
-        if (!this.saveData('config')) {
-            this.config.separatorSettings = snapshot;
-            return false;
-        }
-        return true;
+    // The change event of a text input can coincide with a click on Lock.
+    // Serialize settings against the last committed configuration.
+    configure(edit) {
+        const apply = async () => {
+            const config = this.cloneData(this.config);
+            const result = edit(config, config.separatorSettings);
+            if (result !== undefined) await this.commit({ type: 'config', config });
+            return result;
+        };
+        const pending = this.pendingSettings.then(apply);
+        this.pendingSettings = pending.catch(() => {});
+        return pending;
     }
 
     updateClubName(name) {
-        const previous = this.config.clubName;
-        this.config.clubName = this.normalizeText(name, 120) || this.defaultConfig.clubName;
-        if (!this.saveData('config')) this.config.clubName = previous;
+        return this.configure(config => config.clubName = this.normalizeText(name, 120) || this.defaultConfig.clubName);
     }
 
     toggleLock() {
-        const previous = this.config.locked;
-        this.config.locked = !this.config.locked;
-        if (this.config.autoLock) this.config.locked = true;
-        if (!this.saveData('config')) this.config.locked = previous;
-        return this.config.locked;
+        return this.configure(config => config.locked = config.autoLock || !config.locked);
     }
 
     setAutoLock(enabled) {
-        const previous = this.config.autoLock;
-        this.config.autoLock = enabled;
-        if (this.saveData('config')) return true;
-        this.config.autoLock = previous;
-        return false;
+        return this.configure(config => {
+            config.autoLock = enabled;
+            return true;
+        });
+    }
+
+    toggleSeparatorLock() {
+        return this.configure((_, settings) => settings.locked = !settings.locked);
+    }
+
+    updateSeparatorSettings(mode, value) {
+        return this.configure((_, settings) => {
+            if (settings.locked || !['single', 'multiple'].includes(mode)) return;
+            settings.mode = mode;
+            if (mode === 'single') {
+                settings.singleSeparator = this.normalizeText(value, 20, false) || '🪻';
+            } else {
+                const raw = Array.isArray(value) ? value : String(value ?? '').split(' ');
+                const list = raw.map(item => this.normalizeText(item, 20, false)).filter(Boolean).slice(0, 50);
+                settings.multipleSeparators = list.length ? list : ['🪻'];
+            }
+            return true;
+        });
+    }
+
+    addSeparatorScheme(name, mode, singleSeparator, multipleSeparators) {
+        return this.configure((_, settings) => {
+            if (settings.locked) return;
+            const scheme = this.normalizeSeparatorScheme({
+                id: `scheme_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+                name: name || `${mode === 'single' ? '统一' : '逐个'}表情包方案`,
+                mode, singleSeparator, multipleSeparators, timestamp: new Date().toLocaleString('zh-CN')
+            });
+            settings.separatorSchemes.push(scheme);
+            return scheme;
+        });
+    }
+
+    activate(settings, scheme) {
+        if (!scheme) return;
+        settings.mode = scheme.mode;
+        settings.singleSeparator = scheme.singleSeparator;
+        settings.multipleSeparators = [...scheme.multipleSeparators];
+        settings.currentSchemeId = scheme.id;
+        return true;
+    }
+
+    updateSeparatorScheme(id, name, mode, singleSeparator, multipleSeparators) {
+        return this.configure((_, settings) => {
+            if (settings.locked || id === 'default') return;
+            const index = settings.separatorSchemes.findIndex(item => item.id === id);
+            if (index < 0) return;
+            const old = settings.separatorSchemes[index];
+            const scheme = this.normalizeSeparatorScheme({
+                ...old, name, mode, singleSeparator, multipleSeparators, timestamp: new Date().toLocaleString('zh-CN')
+            }, old);
+            settings.separatorSchemes[index] = scheme;
+            if (settings.currentSchemeId === id) this.activate(settings, scheme);
+            return true;
+        });
+    }
+
+    deleteSeparatorScheme(id) {
+        return this.configure((_, settings) => {
+            if (settings.locked || id === 'default') return;
+            const index = settings.separatorSchemes.findIndex(item => item.id === id);
+            if (index < 0) return;
+            settings.separatorSchemes.splice(index, 1);
+            if (settings.currentSchemeId === id) return this.activate(settings, settings.separatorSchemes.find(s => s.id === 'default'));
+            return true;
+        });
+    }
+
+    applySeparatorScheme(id) {
+        return this.configure((_, settings) => {
+            if (!settings.locked) return this.activate(settings, settings.separatorSchemes.find(s => s.id === id));
+        });
     }
 
     clearSchemes() {
-        const settings = this.config.separatorSettings;
-        if (settings.locked) return false;
-        const previous = settings.separatorSchemes;
-        settings.separatorSchemes = previous.filter(s => s.isDefault);
-        const fallback = settings.separatorSchemes.find(s => s.id === 'default') || settings.separatorSchemes[0];
-        if (fallback ? this.applySeparatorScheme(fallback.id) : this.saveData('config')) return true;
-        this.config.separatorSettings.separatorSchemes = previous;
-        return false;
+        return this.configure((_, settings) => {
+            if (settings.locked) return;
+            settings.separatorSchemes = settings.separatorSchemes.filter(s => s.isDefault || s.id === 'default');
+            return this.activate(settings, settings.separatorSchemes.find(s => s.id === 'default'));
+        });
     }
 
     // Pending order lines are never written to the backup.
@@ -1868,7 +2071,19 @@ function formatCard({ boss, clubName, mode, amountInput, vipNoteInput, exchangeC
 
 // ui.js
 const $ = id => document.getElementById(id);
-const on = (id, type, handler) => $(id).addEventListener(type, handler);
+function reportFailure(error) {
+    const message = storageMessage(error);
+    $('storage-state').textContent = message;
+    $('storage-state').classList.add('danger');
+    notify(message, true);
+}
+function handled(handler) {
+    return event => {
+        try { Promise.resolve(handler(event)).catch(reportFailure); }
+        catch (error) { reportFailure(error); }
+    };
+}
+const on = (id, type, handler) => $(id).addEventListener(type, handled(handler));
 function bind(actions) {
     for (const [id, handler] of Object.entries(actions)) on(id, 'click', handler);
 }
@@ -1954,7 +2169,7 @@ function confirmAction(message, accept, { value, label = '确定删除' } = {}) 
     yes.onclick = () => {
         const name = input.value;
         closeDialog();
-        if (!editing || name.trim()) accept(name);
+        if (!editing || name.trim()) handled(accept)(name);
     };
     openDialog('confirm-modal', editing ? 'scheme-name' : 'confirm-no-btn');
     if (editing) input.select();
@@ -1985,12 +2200,40 @@ async function copyText(text) {
     }
 }
 
+// Safari may require a clipboard call during the tap itself. Resolve the
+// deferred text only after commit. A failed transaction supplies no receipt.
+function prepareClipboard() {
+    if (!navigator.clipboard?.write || !window.ClipboardItem) return null;
+    let deliver, cancel;
+    const content = new Promise((resolve, reject) => { deliver = resolve; cancel = reject; });
+    content.catch(() => {});
+    try {
+        const task = navigator.clipboard.write([new ClipboardItem({ 'text/plain': content })])
+            .then(() => true, () => false);
+        return {
+            cancel: () => cancel(new Error('未扣款')),
+            async finish(text) {
+                deliver(new Blob([text], { type: 'text/plain' }));
+                return await task || copyText(text);
+            }
+        };
+    } catch {
+        cancel(new Error('当前浏览器不支持延迟复制'));
+        return null;
+    }
+}
+
 // directory.js
 class Directory {
     constructor(app) {
         this.app = app;
         this.manager = app.manager;
         this.rows = new Map();
+        this.limit = 60;
+        on('more-bosses', 'click', () => {
+            this.limit += 60;
+            this.drawRows();
+        });
         this.narrow = matchMedia('(max-width: 760px)');
         this.narrow.addEventListener('change', () => this.expand(!this.narrow.matches || !this.manager.currentBoss));
         bind({
@@ -1998,17 +2241,17 @@ class Directory {
             'save-boss-edit-btn': () => this.saveEdit(),
             'view-history-btn': () => this.showHistory()
         });
-        on('new-boss-form', 'submit', e => {
+        on('new-boss-form', 'submit', async e => {
             e.preventDefault();
             const input = $('new-boss-name');
             if (!input.value.trim()) return notify('请输入老板姓名', true);
-            const result = this.manager.addBoss(input.value);
+            const result = await this.manager.addBoss(input.value);
             if (!result.success) return notify(result.message, true);
             input.value = $('boss-search').value = '';
             this.select(result.boss.name);
             this.rows.get(result.boss.name)?.scrollIntoView({ block: 'nearest' });
         });
-        on('boss-search', 'input', () => this.filter());
+        on('boss-search', 'input', () => { this.limit = 60; this.filter(); });
         on('boss-list', 'click', e => {
             const item = e.target.closest('.boss-item');
             if (!item) return;
@@ -2047,12 +2290,16 @@ class Directory {
         return row;
     }
 
-    // Patch rows in place. Filtering never rebuilds the list or moves focus.
-    refresh() {
-        const names = this.manager.getBossList();
+    // Limit initial DOM size without imposing a limit on searchable accounts.
+    drawRows() {
+        const names = this.matches.slice(0, this.limit);
+        const current = this.manager.currentBoss;
+        if (current && !names.includes(current) && this.matches.includes(current)) names.unshift(current);
+        const visible = new Set(names);
+        $('more-bosses').hidden = visible.size >= this.matches.length;
         const list = $('boss-list');
         for (const [name, row] of this.rows) {
-            if (!this.manager.findBossByName(name)) {
+            if (!visible.has(name)) {
                 row.remove();
                 this.rows.delete(name);
             }
@@ -2074,15 +2321,12 @@ class Directory {
             }
             button.title = name + ' · ' + balance + ' · ' + total;
         });
-        $('boss-count').textContent = names.length;
+    }
+
+    refresh() {
+        $('boss-count').textContent = this.manager.getBossCount();
         this.filter();
         const boss = this.manager.currentBoss && this.manager.findBossByName(this.manager.currentBoss);
-        const warning = $('history-warning');
-        const count = boss?.records.length || 0;
-        warning.hidden = count < RECORD_LIMIT - 100;
-        if (!warning.hidden) {
-            warning.textContent = `当前已有 ${count} 条记录。刷新或导入只读取前 5,000 条，请及时导出完整备份。`;
-        }
         const wide = boss && (boss.name.length > 12 || boss.coHolder.length > 18 ||
             boss.totalRecharge >= 10000 || boss.remaining >= 10000);
         $('current-boss-info').classList.toggle('wide', Boolean(wide));
@@ -2095,15 +2339,15 @@ class Directory {
     }
 
     filter() {
-        const visible = new Set(this.manager.searchBosses($('boss-search').value));
-        for (const [name, row] of this.rows) row.hidden = !visible.has(name);
-        $('boss-stats').textContent = `搜索到 ${visible.size} 位老板`;
-        $('boss-list').hidden = !visible.size;
+        this.matches = this.manager.searchBosses($('boss-search').value);
+        this.drawRows();
+        $('boss-stats').textContent = `搜索到 ${this.matches.length} 位老板`;
+        $('boss-list').hidden = !this.matches.length;
         const empty = $('empty-list');
-        empty.hidden = visible.size > 0;
-        if (!visible.size) {
-            empty.querySelector('strong').textContent = this.rows.size ? '未找到匹配的老板' : '还没有老板';
-            empty.querySelector('p').textContent = this.rows.size ? '换个关键词试试' : '输入姓名，添加第一位老板';
+        empty.hidden = this.matches.length > 0;
+        if (!this.matches.length) {
+            empty.querySelector('strong').textContent = this.manager.getBossCount() ? '未找到匹配的老板' : '还没有老板';
+            empty.querySelector('p').textContent = this.manager.getBossCount() ? '换个关键词试试' : '输入姓名，添加第一位老板';
         }
     }
 
@@ -2131,10 +2375,10 @@ class Directory {
         openDialog('edit-boss-modal', 'edit-boss-name');
     }
 
-    saveEdit() {
+    async saveEdit() {
         const name = $('edit-boss-name').value.trim();
         if (!name) return notify('老板姓名不能为空', true);
-        const result = this.manager.updateBoss(this.editing, {
+        const result = await this.manager.updateBoss(this.editing, {
             name, coHolder: $('edit-boss-coholder').value.trim(),
             initialBalance: $('edit-boss-initial-balance').value || undefined,
             notes: $('edit-boss-notes').value.trim()
@@ -2147,9 +2391,9 @@ class Directory {
     }
 
     confirmDelete(name) {
-        confirmAction(`确定要删除老板 "${name}" 吗？此操作不可撤销。`, () => {
+        confirmAction(`确定要删除老板 "${name}" 吗？本机仅保留最近删除的一位，下一次删除或导入将替换恢复记录。`, async () => {
             const selected = this.manager.currentBoss === name;
-            const result = this.manager.deleteBoss(name);
+            const result = await this.manager.deleteBoss(name);
             if (!result.success) return notify(result.message, true);
             if (selected) {
                 $('co-holder').value = '🈚️';
@@ -2166,31 +2410,45 @@ class Directory {
         const boss = this.manager.currentBoss && this.manager.findBossByName(this.manager.currentBoss);
         if (!boss) return notify('请先选择一位老板', true);
         const content = $('history-content');
-        const records = boss.records;
-        let end = records.length;
+        const version = this.manager.head.version;
+        let end = boss.count;
         content.innerHTML = `<h3>${escapeHTML(boss.name)} 的交易记录</h3>
             <p>总记录数: ${end}</p><div class="history-list"></div>
             ${end ? '<button id="more-history">加载更多</button>' : '<p class="empty">暂无记录</p>'}`;
         openDialog('history-modal');
         if (!end) return;
         const more = $('more-history');
-        const append = () => {
-            const start = Math.max(0, end - 60);
-            const html = records.slice(start, end).reverse().map(record => {
-                const plus = record.type === '充值';
-                const balance = record.before !== undefined && record.after !== undefined
-                    ? `<small>余额: ${this.manager.formatMoney(record.before)} → ${this.manager.formatMoney(record.after)}</small>` : '';
-                return `<div class="history-item">
-                    <div><strong>${escapeHTML(record.type)}</strong> - ${escapeHTML(record.note || record.project || '')}
-                    <small>${escapeHTML(record.timestamp)}</small>${balance}</div>
-                    <b class="${plus ? 'credit' : 'debit'}">${plus ? '+' : '-'}${this.manager.formatMoney(record.amount)}</b>
-                </div>`;
-            });
-            content.querySelector('.history-list').insertAdjacentHTML('beforeend', html.join(''));
-            end = start;
-            if (!end) {
-                more.hidden = true;
+        let loading = false;
+        const append = async () => {
+            if (loading || !end) return;
+            loading = true;
+            more.disabled = true;
+            try {
+                const start = Math.max(0, end - 60);
+                const records = await this.manager.store.history(version, boss, start, end);
+                if (!more.isConnected) return;
+                const html = records.reverse().map(record => {
+                    const plus = record.type === '充值';
+                    const balance = record.before !== undefined && record.after !== undefined
+                        ? `<small>余额: ${this.manager.formatMoney(record.before)} → ${this.manager.formatMoney(record.after)}</small>` : '';
+                    return `<div class="history-item">
+                        <div><strong>${escapeHTML(record.type)}</strong> - ${escapeHTML(record.note || record.project || '')}
+                        <small>${escapeHTML(record.timestamp)}</small>${balance}</div>
+                        <b class="${plus ? 'credit' : 'debit'}">${plus ? '+' : '-'}${this.manager.formatMoney(record.amount)}</b>
+                    </div>`;
+                });
+                content.querySelector('.history-list').insertAdjacentHTML('beforeend', html.join(''));
+                end = start;
+                if (!end) {
+                    more.hidden = true;
+                    this.observer?.disconnect();
+                }
+            } catch (error) {
                 this.observer?.disconnect();
+                if (more.isConnected) reportFailure(error);
+            } finally {
+                loading = false;
+                more.disabled = false;
             }
         };
         more.onclick = append;
@@ -2220,15 +2478,14 @@ class SchemeEditor {
                 this.render();
                 openDialog('separator-settings-modal');
             },
-            'separator-lock-btn': () => {
-                const locked = manager.toggleSeparatorLock();
+            'separator-lock-btn': async () => {
+                const locked = await manager.toggleSeparatorLock();
                 this.render();
-                if (manager.lastSaveError) return notify('保存失败，锁定状态未更改', true);
                 notify(locked ? '分隔符号设置已锁定' : '分隔符号设置已解锁');
             },
             'save-separator-btn': () => this.save(),
-            'clear-separators-btn': () => confirmAction('确定要清空所有分隔符号方案吗？默认方案将保留。', () => {
-                if (!manager.clearSchemes()) return notify('保存失败，方案库未清空', true);
+            'clear-separators-btn': () => confirmAction('确定要清空所有分隔符号方案吗？默认方案将保留。', async () => {
+                if (!await manager.clearSchemes()) return notify('保存失败，方案库未清空', true);
                 this.editing = null;
                 this.render();
                 notify('分隔符号方案库已清空（默认方案已保留）');
@@ -2237,7 +2494,7 @@ class SchemeEditor {
         for (const mode of ['single', 'multiple']) {
             const input = this.input(mode);
             on('separator-mode-' + mode, 'click', () => this.change(mode, input.value));
-            input.addEventListener('change', () => this.change(mode, input.value, false));
+            on(input.id, 'change', () => this.change(mode, input.value, false));
         }
         on('separator-cards-container', 'click', e => this.handleCard(e));
         on('separator-settings-modal', 'dismiss', () => this.onChange());
@@ -2257,19 +2514,20 @@ class SchemeEditor {
             button.dataset.separator = value;
             list.append(button);
         }
-        list.onclick = e => {
+        list.onclick = handled(e => {
             const preset = e.target.closest('[data-separator]');
-            if (preset) this.change(mode, preset.dataset.separator);
-        };
+            if (preset) return this.change(mode, preset.dataset.separator);
+        });
     }
 
-    change(mode, value, refresh = true) {
-        if (!this.manager.updateSeparatorSettings(mode, value)) {
+    async change(mode, value, refresh = true) {
+        if (!await this.manager.updateSeparatorSettings(mode, value)) {
             this.render();
             return notify('分隔符号设置已锁定或保存失败', true);
         }
         // Preserve the hidden mode's value when toggling between inputs.
         if (refresh) this.render();
+        if (!$('separator-settings-modal').open) this.onChange();
         notify(mode === 'single' ? '统一分隔表情包已更新' : '逐个分隔表情包已更新');
     }
 
@@ -2303,18 +2561,18 @@ class SchemeEditor {
         controls.forEach(button => { button.disabled = locked; });
     }
 
-    handleCard(e) {
+    async handleCard(e) {
         const row = e.target.closest('.separator-card');
         if (!row || this.settings.locked) return;
         const scheme = this.settings.separatorSchemes[row.dataset.index];
         if (e.target.closest('.separator-card-delete')) {
-            return confirmAction(`确定要删除方案 "${scheme.name}" 吗？`, () => {
-                if (!this.manager.deleteSeparatorScheme(scheme.id)) return notify('方案删除失败', true);
+            return confirmAction(`确定要删除方案 "${scheme.name}" 吗？`, async () => {
+                if (!await this.manager.deleteSeparatorScheme(scheme.id)) return notify('方案删除失败', true);
                 if (this.editing === scheme.id) this.editing = null;
                 this.render();
             });
         }
-        if (!this.manager.applySeparatorScheme(scheme.id)) return notify('方案载入失败', true);
+        if (!await this.manager.applySeparatorScheme(scheme.id)) return notify('方案载入失败', true);
         if (e.target.closest('.separator-card-edit')) {
             this.editing = scheme.id;
             notify(`已载入方案 "${scheme.name}"，修改后点击保存`);
@@ -2330,10 +2588,10 @@ class SchemeEditor {
         const multiple = mode === 'multiple' ? this.input(mode).value.split(' ').filter(s => s.trim()) : [];
         const editing = separatorSchemes.find(s => s.id === this.editing);
         const value = editing?.name || (mode === 'single' ? '统一' : '逐个') + '表情包方案';
-        confirmAction(editing ? '请输入修改后的方案名称' : '请输入方案名称', name => {
+        confirmAction(editing ? '请输入修改后的方案名称' : '请输入方案名称', async name => {
             const saved = editing
-                ? this.manager.updateSeparatorScheme(editing.id, name, mode, single, multiple)
-                : this.manager.addSeparatorScheme(name, mode, single, multiple);
+                ? await this.manager.updateSeparatorScheme(editing.id, name, mode, single, multiple)
+                : await this.manager.addSeparatorScheme(name, mode, single, multiple);
             if (!saved) return notify('方案保存失败', true);
             this.editing = null;
             this.render();
@@ -2553,6 +2811,25 @@ class Orders {
 }
 
 // backup.js
+function downloadJSON(text, name) {
+    const blob = new Blob(['\uFEFF', text], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = name;
+    link.hidden = true;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+
+// Bound textarea layout work only. Validation, copying and saving use the
+// entire original string, including data outside the displayed excerpt.
+function previewText(text) {
+    return text.length > 512 * 1024 ? text.slice(0, 4096) + '\n…（仅预览开头，操作使用完整数据）' : text;
+}
+
 class Backup {
     constructor(app) {
         this.app = app;
@@ -2563,7 +2840,12 @@ class Backup {
             'copy-export-data-btn': () => this.copyExportData(),
             'download-export-file-btn': () => this.downloadExportFile(),
             'import-data-btn': () => this.showImportModal(),
-            'confirm-import-btn': () => this.importData()
+            'confirm-import-btn': () => this.importData(),
+            'open-storage': () => this.showStorage(),
+            'persist-ledger': () => this.persistence(true),
+            'recover-deleted': () => this.restoreDeleted(),
+            'download-checkpoint': () => this.downloadCheckpoint(),
+            'backup-now': () => { closeDialog(); return this.showExportModal(); }
         });
         on('import-file-input', 'change', e => this.handleImportFileSelection(e.target.files[0]));
         on('import-data', 'input', () => {
@@ -2577,7 +2859,59 @@ class Backup {
             $('import-data').value = '';
             this.setImportValidateState('idle', '等待数据');
         });
-        on('export-modal', 'dismiss', () => { $('export-data-preview').value = ''; });
+        on('export-modal', 'dismiss', () => {
+            this.exportText = null;
+            this.version++;
+            $('export-data-preview').value = '';
+        });
+    }
+
+    showStorage() {
+        const { bossCount, recordCount, savedAt, deleted, backupAt } = this.manager.head;
+        $('ledger-stats').textContent = `本机账本 · ${bossCount} 位老板 · ${recordCount} 条流水`;
+        $('ledger-date').textContent = '上次保存 ' + new Date(savedAt).toLocaleString('zh-CN');
+        $('deleted-details').textContent = deleted
+            ? `${deleted.name} · 余额 ${this.manager.formatMoney(deleted.remaining)} 元 · ${deleted.count} 条流水。再次删除或导入会替换此记录。`
+            : '暂无可以恢复的老板。';
+        $('recover-deleted').hidden = !deleted;
+        $('checkpoint-details').textContent = backupAt
+            ? new Date(backupAt).toLocaleString('zh-CN') + ' 导入前自动保留。可下载后核对，再通过导入恢复。'
+            : '每次导入会保留替换前的完整账本，仅保留最近一次。';
+        $('download-checkpoint').hidden = !backupAt;
+        openDialog('storage-modal');
+        return this.persistence(false);
+    }
+
+    async persistence(request) {
+        const button = $('persist-ledger');
+        const status = $('persistence-state');
+        const storage = navigator.storage;
+        button.disabled = true;
+        try {
+            const persisted = request ? await storage.persist() : await storage?.persisted?.();
+            status.textContent = persisted ? '浏览器已授予持久存储。'
+                : !storage?.persist ? '当前浏览器不支持申请持久存储。'
+                : request ? '浏览器未授予持久存储，请定期导出。' : '当前为普通本机存储。';
+            button.hidden = Boolean(persisted) || !storage?.persist;
+        } catch {
+            status.textContent = '无法确认持久存储状态，请定期导出。';
+        } finally {
+            button.disabled = false;
+        }
+    }
+
+    async restoreDeleted() {
+        const name = await this.manager.restoreDeleted();
+        closeDialog();
+        $('boss-search').value = '';
+        this.app.directory.expand(true);
+        this.app.directory.refresh();
+        notify(`已恢复老板“${name}”和全部流水`);
+    }
+
+    async downloadCheckpoint() {
+        const text = await this.manager.store.beforeImport(this.manager.head.version);
+        downloadJSON(text, 'CCM导入前备份_' + this.manager.head.backupAt.slice(0, 10) + '.json');
     }
 
     getExportFileName() {
@@ -2585,11 +2919,23 @@ class Backup {
         return `CCM备份_${date}.json`;
     }
 
-    showExportModal() {
-        const preview = $('export-data-preview');
-        preview.value = this.manager.exportData();
-        this.renderExportSummary(preview.value);
+    async showExportModal() {
+        const version = ++this.version;
+        const copy = $('copy-export-data-btn');
+        const save = $('download-export-file-btn');
+        copy.disabled = save.disabled = true;
+        $('export-summary-text').textContent = '正在核对流水并生成备份…';
         openDialog('export-modal');
+        try {
+            const text = await this.manager.exportData();
+            if (version !== this.version) return;
+            this.exportText = text;
+            $('export-data-preview').value = previewText(text);
+            this.renderExportSummary(text);
+            copy.disabled = save.disabled = false;
+        } catch (error) {
+            if (version === this.version) $('export-summary-text').textContent = storageMessage(error);
+        }
     }
 
     renderExportSummary(data) {
@@ -2602,6 +2948,9 @@ class Backup {
             : `${(bytes / 1024).toFixed(1)} KB`;
         const dateText = new Date().toLocaleString('zh-CN');
         el.textContent = `共 ${stats.bossCount} 位老板、${stats.recordCount} 条记录，约 ${sizeText}。导出时间 ${dateText}。`;
+        if (stats.bossCount > 50 || bytes > 5 * 1024 * 1024 || Object.values(this.manager.bosses).some(row => row.count > 5000)) {
+            el.textContent += '此备份超过旧版限制，请使用新版恢复，以免缺失记录。';
+        }
     }
 
     renderImportSummary() {
@@ -2619,16 +2968,13 @@ class Backup {
     }
 
     refreshImportValidation() {
-        const raw = $('import-data').value;
+        const raw = this.importText || $('import-data').value;
         if (!raw.trim()) {
             this.setImportValidateState('idle', '等待数据');
             return;
         }
         const result = this.manager.validateImportPayload(raw);
-        if (result.truncated) {
-            this.setImportValidateState('ok', `共 ${result.truncated} 位老板超出记录上限，导入时每位只保留前 5,000 条。可导入 ${result.bossCount} 位老板 / ${result.recordCount} 条记录`);
-            $('import-validate-pill').className = 'warning';
-        } else if (result.ok) {
+        if (result.ok) {
             this.setImportValidateState('ok', `可导入 ${result.bossCount} 位老板 / ${result.recordCount} 条记录`);
         } else {
             this.setImportValidateState('error', result.message);
@@ -2636,28 +2982,19 @@ class Backup {
     }
 
     async copyExportData() {
-        const data = $('export-data-preview').value || this.manager.exportData();
-        const copied = await copyText(data);
-        if ($('export-modal').open) notify(copied ? '备份数据已复制' : '复制失败，请手动选择文本复制', !copied);
+        const copied = await copyText(this.exportText);
+        if ($('export-modal').open) notify(copied ? '备份数据已复制' : '复制失败，请下载完整备份文件', !copied);
         return copied;
     }
 
     downloadExportFile() {
-        const data = $('export-data-preview').value || this.manager.exportData();
-        const blob = new Blob(['\uFEFF', data], { type: 'application/json;charset=utf-8' });
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = this.getExportFileName();
-        link.style.display = 'none';
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        setTimeout(() => URL.revokeObjectURL(url), 0);
-        notify('JSON备份文件已下载');
+        downloadJSON(this.exportText, this.getExportFileName());
+        notify('已请求下载 JSON 备份文件');
     }
 
     resetImportFileState() {
+        this.importText = null;
+        $('import-data').readOnly = false;
         const input = $('import-file-input');
         const name = $('import-file-name');
         if (input) input.value = '';
@@ -2690,21 +3027,25 @@ class Backup {
         const fileName = $('import-file-name');
         if (!file) {
             this.resetImportFileState();
+            $('import-data').value = '';
+            this.setImportValidateState('idle', '等待数据');
             return;
         }
+        this.importText = null;
+        $('import-data').readOnly = false;
         $('import-data').value = '';
         this.setImportValidateState('idle', '等待数据');
         const normalizedName = String(file.name || '').trim();
         const lowerName = normalizedName.toLowerCase();
-        const acceptedType = !file.type || ['application/json', 'text/json', 'text/plain'].includes(file.type);
+        const acceptedType = !file.type || ['application/json', 'text/json', 'text/plain', 'application/octet-stream'].includes(file.type);
         if ((!lowerName.endsWith('.json') && !lowerName.endsWith('.txt')) || !acceptedType) {
             this.resetImportFileState();
             notify('请选择 JSON 备份文件', true);
             return;
         }
-        if (!Number.isFinite(file.size) || file.size <= 0 || file.size > 5 * 1024 * 1024) {
+        if (!Number.isFinite(file.size) || file.size <= 0) {
             this.resetImportFileState();
-            notify('备份文件必须大于0且不超过5MB', true);
+            notify('备份文件为空或大小无效', true);
             return;
         }
         this.setImportValidateState('idle', '正在读取文件…');
@@ -2712,7 +3053,12 @@ class Backup {
             const content = (await this.readTextFile(file)).replace(/^\uFEFF/, '');
             if (version !== this.version) return;
             if (!content.trim()) throw new Error('文件内容为空');
-            $('import-data').value = content;
+            const preview = previewText(content);
+            if (preview !== content) {
+                this.importText = content;
+                $('import-data').readOnly = true;
+            }
+            $('import-data').value = preview;
             fileName.textContent = `已读取：${normalizedName}`;
             fileName.classList.add('loaded');
             this.refreshImportValidation();
@@ -2725,9 +3071,9 @@ class Backup {
         }
     }
 
-    importData() {
+    async importData() {
         const manager = this.manager;
-        if (!manager.importData($('import-data').value)) {
+        if (!await manager.importData(this.importText || $('import-data').value)) {
             this.refreshImportValidation();
             return notify('数据导入失败：' + manager.lastImportError, true);
         }
@@ -2736,6 +3082,7 @@ class Backup {
         $('boss-search').value = '';
         this.app.directory.refresh();
         this.app.directory.expand(true);
+        $('co-holder').value = manager.currentBoss ? manager.bosses[manager.currentBoss].coHolder : '🈚️';
         this.app.orders.render();
         const { bossCount, recordCount } = manager.getDataStats();
         notify(`数据导入成功：${bossCount} 位老板 / ${recordCount} 条记录`);
@@ -2747,27 +3094,133 @@ class ClubCardApp {
     constructor() {
         initDialogs();
         this.manager = new BossManager();
+        this.ready = this.start();
+    }
+
+    async start() {
+        const m = this.manager;
+        try {
+            await m.initialize(() => {
+                m.closed = true;
+                reportFailure(new Error('数据库连接已关闭。请刷新并核对最后一笔记录。'));
+            });
+        } catch (error) {
+            this.showRecovery(error);
+            return false;
+        }
         this.directory = new Directory(this);
         this.orders = new Orders(this);
-        this.schemes = new SchemeEditor(this.manager, () => this.orders.render());
+        this.schemes = new SchemeEditor(m, () => this.orders.render());
         this.backup = new Backup(this);
         this.renderClub();
         this.directory.refresh();
         this.bindEvents();
-        if (this.manager.dataWarnings.length) {
-            $('storage-state').textContent = this.manager.dataWarnings[0];
-            notify(this.manager.dataWarnings[0], true);
+        this.watchWrites();
+        $('startup').hidden = true;
+        for (const area of document.querySelectorAll('body > header, main, body > footer')) area.hidden = false;
+        this.saved();
+        if (m.migrated) notify(`已迁移 ${m.head.bossCount} 位老板、${m.head.recordCount} 条记录，旧版原件已保留`);
+        return true;
+    }
+
+    showRecovery(error) {
+        const m = this.manager;
+        const message = $('startup-message');
+        $('startup').querySelector('h2').textContent = '账本暂时无法打开';
+        message.textContent = storageMessage(error) + ' 请勿清除网站数据。';
+        $('startup-actions').hidden = false;
+        $('reload-ledger').onclick = () => location.reload();
+        let legacy;
+        try {
+            const config = localStorage.getItem('clubCardConfig');
+            const bosses = localStorage.getItem('clubCardBosses');
+            if (config !== null || bosses !== null) {
+                legacy = JSON.stringify({ clubCardConfig: config, clubCardBosses: bosses }, null, 2);
+            }
+        } catch { /* The browser may deny access to both storage APIs. */ }
+        $('rescue-legacy').hidden = !legacy;
+        $('rescue-legacy').onclick = () => downloadJSON(legacy, 'CCM旧版原始数据.json');
+        if (m.store && !m.emptyDatabase) {
+            // The previous ledger may still be readable even if the current
+            // directory or history count fails validation.
+            m.store.beforeImport().then(text => {
+                if (!m.validateImportPayload(text).ok) return;
+                $('rescue-checkpoint').hidden = false;
+                $('rescue-checkpoint').onclick = () => downloadJSON(text, 'CCM导入前备份.json');
+            }).catch(() => {});
         }
+        // Never replace a database we could not read. Only an inspected, empty
+        // database can be seeded with a user-selected backup here.
+        $('rescue-label').hidden = !m.emptyDatabase;
+        $('rescue-file').disabled = !m.emptyDatabase;
+        $('rescue-file').onchange = async event => {
+            const file = event.target.files[0];
+            if (!file) return;
+            event.target.disabled = true;
+            try {
+                const data = m.decodeBackup(await file.text());
+                const { bossCount, recordCount } = m.getDataStats(data.bosses);
+                if (!confirm(`从备份恢复 ${bossCount} 位老板、${recordCount} 条记录？旧版原始数据仍会保留。`)) return;
+                await m.store.write(0, { type: 'replace', ...data });
+                m.markInitialized();
+                location.reload();
+            } catch (failure) {
+                message.textContent = '未恢复。' + storageMessage(failure);
+            } finally {
+                event.target.disabled = false;
+                event.target.value = '';
+            }
+        };
+    }
+
+    saved() {
+        const state = $('storage-state');
+        state.classList.remove('danger');
+        state.innerHTML = '<i></i>本机账本 · 已保存';
+        if (this.manager.markerUnavailable) state.textContent = '已保存到数据库，浏览器限制了迁移标记写入';
+    }
+
+    watchWrites() {
+        const m = this.manager;
+        let frozen = false;
+        m.onBusy = (busy, type, committed) => {
+            frozen = busy && type !== 'config';
+            document.body.setAttribute('aria-busy', String(busy));
+            if (busy) $('storage-state').textContent = '正在保存…';
+            else if (committed) this.saved();
+            else {
+                $('storage-state').classList.add('danger');
+                $('storage-state').textContent = '本次未保存，请查看提示';
+                if (type === 'config') {
+                    this.renderClub();
+                    this.schemes.render();
+                }
+            }
+        };
+        // Keep the exact receipt inputs stable until commit, including while
+        // an import is preparing its recovery copy. Do not queue double taps.
+        for (const name of ['click', 'submit', 'beforeinput', 'keydown', 'cancel', 'drop']) {
+            document.addEventListener(name, e => {
+                if (!frozen) return;
+                e.preventDefault();
+                e.stopImmediatePropagation();
+            }, true);
+        }
+        window.addEventListener('beforeunload', event => {
+            if (m.busy) {
+                event.preventDefault();
+                event.returnValue = true;
+            }
+        });
     }
 
     bindEvents() {
         const manager = this.manager;
         bind({
             'club-btn': () => openDialog('club-modal'),
-            'lock-btn': () => {
-                const locked = manager.toggleLock();
+            'lock-btn': async () => {
+                const locked = await manager.toggleLock();
                 this.renderClub();
-                if (manager.lastSaveError) return notify('保存失败，锁定状态未更改', true);
                 notify(locked ? '俱乐部名称已锁定' : '俱乐部名称已解锁');
             },
             'copy-and-consume-btn': () => this.copyAndConsume(),
@@ -2783,17 +3236,16 @@ class ClubCardApp {
                 notify('已清除所有消费/充值输入框内容');
             }
         });
-        on('club-name', 'change', e => {
-            manager.updateClubName(e.target.value);
+        on('club-name', 'change', async e => {
+            await manager.updateClubName(e.target.value);
             this.renderClub();
-            if (manager.lastSaveError) return notify('保存失败，名称未更改', true);
             notify('俱乐部名称已更新');
         });
         on('club-name', 'keydown', e => {
             if (e.key === 'Enter' && !e.isComposing) e.target.blur();
         });
-        on('auto-lock', 'change', e => {
-            const saved = manager.setAutoLock(e.target.checked);
+        on('auto-lock', 'change', async e => {
+            const saved = await manager.setAutoLock(e.target.checked);
             this.renderClub();
             if (!saved) return notify('保存失败，设置未更改', true);
             notify(e.target.checked ? '已启用启动时自动锁定' : '已禁用启动时自动锁定');
@@ -2810,12 +3262,12 @@ class ClubCardApp {
 
     selectBoss(name) { this.directory.select(name); }
 
-    recharge() {
+    async recharge() {
         if (!this.manager.currentBoss) return notify('请先选择一位老板', true);
         const input = $('operation-amount');
         const amount = this.manager.parseMoney(input.value);
         if (amount === null) return notify('请输入有效的金额', true);
-        if (!this.manager.recharge(amount, $('vip-note').value)) return notify('充值失败', true);
+        if (!await this.manager.recharge(amount, $('vip-note').value)) return notify('充值失败', true);
         this.directory.refresh();
         this.generateCard('recharge');
         input.value = '';
@@ -2823,9 +3275,9 @@ class ClubCardApp {
         notify(`充值成功: ${amount}元，模板已生成`);
     }
 
-    updateBossInfo() {
+    async updateBossInfo() {
         if (!this.manager.currentBoss) return notify('请先选择一位老板', true);
-        if (!this.manager.updateBossInfo($('co-holder').value, $('vip-note').value)) {
+        if (!await this.manager.updateBossInfo($('co-holder').value, $('vip-note').value)) {
             return notify('保存失败，老板信息未修改', true);
         }
         this.directory.refresh();
@@ -2833,17 +3285,27 @@ class ClubCardApp {
         notify('老板信息已更新');
     }
 
-    // Commit once, render the receipt while inputs still exist, then clear
-    // synchronously. Clipboard permission or latency cannot repeat a debit.
     async copyAndConsume() {
-        const result = this.manager.consume({
+        if (this.manager.busy) return;
+        const debit = this.manager.consume({
             amount: $('operation-amount').value,
             project: $('operation-project').value,
             note: $('vip-note').value
         });
-        if (!result.success) return notify(result.message, true);
+        const clipboard = this.manager.busy ? prepareClipboard() : null;
+        let result;
+        try {
+            result = await debit;
+        } catch (error) {
+            clipboard?.cancel();
+            throw error;
+        }
+        if (!result.success) {
+            clipboard?.cancel();
+            return notify(result.message, true);
+        }
         this.generateCard();
-        const pending = this.copyCardToClipboard();
+        const pending = clipboard ? clipboard.finish($('card-content').textContent) : this.copyCardToClipboard();
         $('vip-note').value = '';
         this.orders.clear();
         this.directory.refresh();

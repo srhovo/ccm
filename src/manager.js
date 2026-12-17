@@ -7,28 +7,23 @@ class BossManager extends CardData {
         this.collator = new Intl.Collator('zh-CN-u-co-pinyin');
     }
 
-    addBoss(name, coHolder = '🈚️', initialBalance = 0, notes = '') {
+    async addBoss(name, coHolder = '🈚️', initialBalance = 0, notes = '') {
         const cleanName = this.normalizeText(name, 80);
         if (!cleanName) return { success: false, message: '老板姓名不能为空' };
         if (['__proto__', 'prototype', 'constructor'].includes(cleanName)) return { success: false, message: '老板姓名无效' };
         const balance = this.parseMoney(initialBalance, { allowZero: true });
         if (balance === null) return { success: false, message: '初始余额必须是有效的非负金额' };
-        if (this.getBossCount() >= BOSS_LIMIT) return { success: false, message: '老板数量已达上限（50个），无法添加新老板' };
         if (cleanName in this.bosses) return { success: false, message: `老板 "${cleanName}" 已存在` };
-        this.bosses[cleanName] = {
+        const boss = {
             name: cleanName,
             coHolder: this.normalizeText(coHolder, 120, false),
             totalRecharge: balance,
             remaining: balance,
             notes: this.normalizeText(notes, 1000, false),
-            records: [],
             createdAt: new Date().toISOString(),
             updatedAt: new Date().toISOString()
         };
-        if (!this.saveData()) {
-            delete this.bosses[cleanName];
-            return { success: false, message: '保存失败，未添加老板' };
-        }
+        await this.commit({ type: 'put', boss });
         return { success: true, message: `老板 "${cleanName}" 添加成功`, boss: this.bosses[cleanName] };
     }
 
@@ -71,7 +66,7 @@ class BossManager extends CardData {
         return this.initials.get(boss);
     }
 
-    updateBoss(oldName, newData) {
+    async updateBoss(oldName, newData) {
         if (!this.findBossByName(oldName)) return { success: false, message: '老板不存在' };
         const boss = this.bosses[oldName];
         const nextName = this.normalizeText(newData.name || oldName, 80);
@@ -87,32 +82,24 @@ class BossManager extends CardData {
             name: nextName,
             coHolder: newData.coHolder !== undefined ? this.normalizeText(newData.coHolder, 120, false) : boss.coHolder,
             notes: newData.notes !== undefined ? this.normalizeText(newData.notes, 1000, false) : boss.notes,
-            records: Array.isArray(boss.records) ? [...boss.records] : [],
             updatedAt: new Date().toISOString()
         };
+        let record;
         if (nextBalance !== undefined) {
             const balanceDiff = this.roundMoney(nextBalance - target.remaining);
             const nextTotal = this.roundMoney(target.totalRecharge + balanceDiff);
-            if (balanceDiff === null || nextTotal === null || nextTotal < 0) return { success: false, message: '余额调整会产生无效金额' };
+            if (balanceDiff === null || nextTotal === null || nextTotal < 0 || nextTotal > 1e12) return { success: false, message: '余额调整会产生无效金额' };
             const before = target.remaining;
             target.totalRecharge = nextTotal;
             target.remaining = nextBalance;
             if (balanceDiff !== 0) {
-                target.records.push({
+                record = {
                     type: '余额调整', amount: Math.abs(balanceDiff), note: `余额调整为 ${nextBalance}`,
                     timestamp: new Date().toLocaleString('zh-CN'), before, after: nextBalance
-                });
+                };
             }
         }
-        const snapshot = { ...this.bosses };
-        if (nextName !== oldName) delete this.bosses[oldName];
-        this.bosses[nextName] = target;
-        if (this.currentBoss === oldName) this.currentBoss = nextName;
-        if (!this.saveData()) {
-            this.bosses = snapshot;
-            if (this.currentBoss === nextName) this.currentBoss = oldName;
-            return { success: false, message: '保存失败，老板信息未修改' };
-        }
+        await this.commit({ type: 'put', old: boss, boss: target, record });
         return {
             success: true,
             message: nextName !== oldName ? `老板信息已更新（姓名从 "${oldName}" 改为 "${nextName}"）` : '老板信息已更新',
@@ -120,17 +107,9 @@ class BossManager extends CardData {
         };
     }
 
-    deleteBoss(name) {
+    async deleteBoss(name) {
         if (!this.findBossByName(name)) return { success: false, message: "老板不存在" };
-        const snapshot = { ...this.bosses };
-        const selected = this.currentBoss;
-        delete this.bosses[name];
-        if (this.currentBoss === name) this.currentBoss = null;
-        if (!this.saveData()) {
-            this.bosses = snapshot;
-            this.currentBoss = selected;
-            return { success: false, message: '保存失败，未删除老板' };
-        }
+        await this.commit({ type: 'delete', old: this.bosses[name] });
         return { success: true, message: `老板 "${name}" 已删除` };
     }
 
@@ -147,52 +126,50 @@ class BossManager extends CardData {
     }
 
     getBossCount() {
-        return Object.keys(this.bosses).length;
+        return this.head.bossCount;
     }
 
-    // Transactions append at most one record and mutate scalar fields.
-    // Keep a constant-size rollback checkpoint, even for a long history.
-    checkpoint(boss) {
-        const previous = { ...boss };
-        const count = boss.records.length;
-        return () => {
-            boss.records.length = count;
-            Object.assign(boss, previous);
-        };
+    async restoreDeleted() {
+        const deleted = this.head.deleted;
+        if (!deleted) throw new Error('没有可恢复的老板');
+        if (this.findBossByName(deleted.name)) throw new Error('已存在同名老板，请先修改现有老板的姓名。');
+        await this.commit({ type: 'restore' });
+        return deleted.name;
     }
 
-    recharge(amount, note = '') {
+    async recharge(amount, note = '') {
         if (!this.currentBoss) return false;
         const value = this.parseMoney(amount);
         if (value === null) return false;
-        const boss = this.bosses[this.currentBoss];
-        const rollback = this.checkpoint(boss);
+        const old = this.bosses[this.currentBoss];
+        const boss = { ...old };
         const before = boss.remaining;
         boss.totalRecharge = this.roundMoney(boss.totalRecharge + value);
         boss.remaining = this.roundMoney(boss.remaining + value);
-        boss.records.push({
+        if (this.parseMoney(boss.totalRecharge, { allowZero: true }) === null ||
+            this.parseMoney(boss.remaining, { allowZero: true }) === null) throw new Error('充值后金额超出可保存范围');
+        const record = {
             type: '充值', amount: value, note: this.normalizeText(note || '充值', 1000, false),
             timestamp: new Date().toLocaleString('zh-CN'), before, after: boss.remaining
-        });
+        };
         boss.updatedAt = new Date().toISOString();
-        if (this.saveData()) return true;
-        rollback();
-        return false;
+        await this.commit({ type: 'put', old, boss, record });
+        return true;
     }
 
-    consume({ amount, project, note }) {
+    async consume({ amount, project, note }) {
         if (!this.currentBoss) return { success: false, message: '请先选择老板' };
         const hasProjects = this.currentProjects.length > 0;
         const consumedAmount = hasProjects ? this.getCurrentProjectsTotal() : this.parseMoney(amount);
         if (consumedAmount === null || consumedAmount <= 0) {
             return { success: false, message: hasProjects ? '消费项目金额无效' : '请输入有效的金额' };
         }
-        const boss = this.bosses[this.currentBoss];
-        const rollback = this.checkpoint(boss);
+        const old = this.bosses[this.currentBoss];
+        const boss = { ...old };
         if (boss.remaining < consumedAmount) return { success: false, message: '余额不足，消费失败' };
         const before = boss.remaining;
         boss.remaining = this.roundMoney(boss.remaining - consumedAmount);
-        boss.records.push({
+        const record = {
             type: '消费',
             amount: consumedAmount,
             project: hasProjects
@@ -202,187 +179,138 @@ class BossManager extends CardData {
             timestamp: new Date().toLocaleString('zh-CN'),
             before,
             after: boss.remaining
-        });
+        };
         boss.updatedAt = new Date().toISOString();
-        if (!this.saveData()) {
-            rollback();
-            return { success: false, message: '保存失败，消费未完成' };
-        }
+        await this.commit({ type: 'put', old, boss, record });
         return { success: true, message: `消费成功: ${this.formatMoney(consumedAmount)}元`, amount: consumedAmount };
     }
 
-    updateBossInfo(coHolder, note = '') {
+    async updateBossInfo(coHolder, note = '') {
         if (!this.currentBoss) return false;
-        const boss = this.bosses[this.currentBoss];
-        const rollback = this.checkpoint(boss);
+        const old = this.bosses[this.currentBoss];
+        const boss = { ...old };
         boss.coHolder = this.normalizeText(coHolder, 120, false);
+        let record;
         if (note) {
-            boss.records.push({
+            record = {
                 type: '信息更新', amount: 0, note: this.normalizeText(note, 1000, false),
                 timestamp: new Date().toLocaleString('zh-CN')
-            });
+            };
         }
         boss.updatedAt = new Date().toISOString();
-        if (this.saveData()) return true;
-        rollback();
-        return false;
-    }
-
-    // Club and separator settings
-    toggleSeparatorLock() {
-        const settings = this.config.separatorSettings;
-        const previous = settings.locked;
-        settings.locked = !previous;
-        if (!this.saveData('config')) {
-            settings.locked = previous;
-            return previous;
-        }
-        return settings.locked;
-    }
-
-    updateSeparatorSettings(mode, value) {
-        const settings = this.config.separatorSettings;
-        if (settings.locked || !['single', 'multiple'].includes(mode)) return false;
-        const snapshot = this.cloneData(settings);
-        settings.mode = mode;
-        if (mode === 'single') {
-            settings.singleSeparator = this.normalizeText(value, 20, false) || '🪻';
-        } else {
-            const rawList = Array.isArray(value) ? value : String(value ?? '').split(' ');
-            const list = rawList.map(item => this.normalizeText(item, 20, false)).filter(Boolean).slice(0, 50);
-            settings.multipleSeparators = list.length ? list : ['🪻'];
-        }
-        if (!this.saveData('config')) {
-            this.config.separatorSettings = snapshot;
-            return false;
-        }
+        await this.commit({ type: 'put', old, boss, record });
         return true;
     }
 
-    addSeparatorScheme(name, mode, singleSeparator, multipleSeparators) {
-        if (this.config.separatorSettings.locked) return null;
-        const settings = this.config.separatorSettings;
-        const snapshot = this.cloneData(settings);
-        const schemeId = `scheme_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-        const scheme = this.normalizeSeparatorScheme({
-            id: schemeId,
-            name: name || `${mode === 'single' ? '统一' : '逐个'}表情包方案`,
-            mode,
-            singleSeparator,
-            multipleSeparators,
-            timestamp: new Date().toLocaleString('zh-CN')
-        }, null, false);
-        if (!scheme) return null;
-        settings.separatorSchemes.push(scheme);
-        if (!this.saveData('config')) {
-            this.config.separatorSettings = snapshot;
-            return null;
-        }
-        return scheme;
-    }
 
-    updateSeparatorScheme(schemeId, name, mode, singleSeparator, multipleSeparators) {
-        const settings = this.config.separatorSettings;
-        if (settings.locked || schemeId === 'default') return false;
-        const index = settings.separatorSchemes.findIndex(item => item.id === schemeId);
-        if (index < 0) return false;
-        const snapshot = this.cloneData(settings);
-        const updated = this.normalizeSeparatorScheme({
-            ...settings.separatorSchemes[index],
-            name,
-            mode,
-            singleSeparator,
-            multipleSeparators,
-            timestamp: new Date().toLocaleString('zh-CN')
-        }, settings.separatorSchemes[index], false);
-        if (!updated) return false;
-        settings.separatorSchemes[index] = updated;
-        if (settings.currentSchemeId === schemeId) {
-            settings.mode = updated.mode;
-            settings.singleSeparator = updated.singleSeparator;
-            settings.multipleSeparators = [...updated.multipleSeparators];
-        }
-        if (!this.saveData('config')) {
-            this.config.separatorSettings = snapshot;
-            return false;
-        }
-        return true;
-    }
-
-    deleteSeparatorScheme(schemeId) {
-        const settings = this.config.separatorSettings;
-        if (settings.locked || schemeId === 'default') return false;
-        const index = settings.separatorSchemes.findIndex(item => item.id === schemeId);
-        if (index < 0) return false;
-        const snapshot = this.cloneData(settings);
-        const deletingCurrent = settings.currentSchemeId === schemeId;
-        settings.separatorSchemes.splice(index, 1);
-        if (deletingCurrent) {
-            const fallback = settings.separatorSchemes.find(item => item.id === 'default') || settings.separatorSchemes[0];
-            if (!fallback) {
-                this.config.separatorSettings = snapshot;
-                return false;
-            }
-            settings.currentSchemeId = fallback.id;
-            settings.mode = fallback.mode;
-            settings.singleSeparator = fallback.singleSeparator;
-            settings.multipleSeparators = [...fallback.multipleSeparators];
-        }
-        if (!this.saveData('config')) {
-            this.config.separatorSettings = snapshot;
-            return false;
-        }
-        return true;
-    }
-
-    applySeparatorScheme(schemeId) {
-        const settings = this.config.separatorSettings;
-        if (settings.locked) return false;
-        const scheme = settings.separatorSchemes.find(item => item.id === schemeId);
-        if (!scheme) return false;
-        const snapshot = this.cloneData(settings);
-        settings.mode = scheme.mode;
-        settings.singleSeparator = scheme.singleSeparator;
-        settings.multipleSeparators = [...scheme.multipleSeparators];
-        settings.currentSchemeId = schemeId;
-        if (!this.saveData('config')) {
-            this.config.separatorSettings = snapshot;
-            return false;
-        }
-        return true;
+    // The change event of a text input can coincide with a click on Lock.
+    // Serialize settings against the last committed configuration.
+    configure(edit) {
+        const apply = async () => {
+            const config = this.cloneData(this.config);
+            const result = edit(config, config.separatorSettings);
+            if (result !== undefined) await this.commit({ type: 'config', config });
+            return result;
+        };
+        const pending = this.pendingSettings.then(apply);
+        this.pendingSettings = pending.catch(() => {});
+        return pending;
     }
 
     updateClubName(name) {
-        const previous = this.config.clubName;
-        this.config.clubName = this.normalizeText(name, 120) || this.defaultConfig.clubName;
-        if (!this.saveData('config')) this.config.clubName = previous;
+        return this.configure(config => config.clubName = this.normalizeText(name, 120) || this.defaultConfig.clubName);
     }
 
     toggleLock() {
-        const previous = this.config.locked;
-        this.config.locked = !this.config.locked;
-        if (this.config.autoLock) this.config.locked = true;
-        if (!this.saveData('config')) this.config.locked = previous;
-        return this.config.locked;
+        return this.configure(config => config.locked = config.autoLock || !config.locked);
     }
 
     setAutoLock(enabled) {
-        const previous = this.config.autoLock;
-        this.config.autoLock = enabled;
-        if (this.saveData('config')) return true;
-        this.config.autoLock = previous;
-        return false;
+        return this.configure(config => {
+            config.autoLock = enabled;
+            return true;
+        });
+    }
+
+    toggleSeparatorLock() {
+        return this.configure((_, settings) => settings.locked = !settings.locked);
+    }
+
+    updateSeparatorSettings(mode, value) {
+        return this.configure((_, settings) => {
+            if (settings.locked || !['single', 'multiple'].includes(mode)) return;
+            settings.mode = mode;
+            if (mode === 'single') {
+                settings.singleSeparator = this.normalizeText(value, 20, false) || '🪻';
+            } else {
+                const raw = Array.isArray(value) ? value : String(value ?? '').split(' ');
+                const list = raw.map(item => this.normalizeText(item, 20, false)).filter(Boolean).slice(0, 50);
+                settings.multipleSeparators = list.length ? list : ['🪻'];
+            }
+            return true;
+        });
+    }
+
+    addSeparatorScheme(name, mode, singleSeparator, multipleSeparators) {
+        return this.configure((_, settings) => {
+            if (settings.locked) return;
+            const scheme = this.normalizeSeparatorScheme({
+                id: `scheme_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+                name: name || `${mode === 'single' ? '统一' : '逐个'}表情包方案`,
+                mode, singleSeparator, multipleSeparators, timestamp: new Date().toLocaleString('zh-CN')
+            });
+            settings.separatorSchemes.push(scheme);
+            return scheme;
+        });
+    }
+
+    activate(settings, scheme) {
+        if (!scheme) return;
+        settings.mode = scheme.mode;
+        settings.singleSeparator = scheme.singleSeparator;
+        settings.multipleSeparators = [...scheme.multipleSeparators];
+        settings.currentSchemeId = scheme.id;
+        return true;
+    }
+
+    updateSeparatorScheme(id, name, mode, singleSeparator, multipleSeparators) {
+        return this.configure((_, settings) => {
+            if (settings.locked || id === 'default') return;
+            const index = settings.separatorSchemes.findIndex(item => item.id === id);
+            if (index < 0) return;
+            const old = settings.separatorSchemes[index];
+            const scheme = this.normalizeSeparatorScheme({
+                ...old, name, mode, singleSeparator, multipleSeparators, timestamp: new Date().toLocaleString('zh-CN')
+            }, old);
+            settings.separatorSchemes[index] = scheme;
+            if (settings.currentSchemeId === id) this.activate(settings, scheme);
+            return true;
+        });
+    }
+
+    deleteSeparatorScheme(id) {
+        return this.configure((_, settings) => {
+            if (settings.locked || id === 'default') return;
+            const index = settings.separatorSchemes.findIndex(item => item.id === id);
+            if (index < 0) return;
+            settings.separatorSchemes.splice(index, 1);
+            if (settings.currentSchemeId === id) return this.activate(settings, settings.separatorSchemes.find(s => s.id === 'default'));
+            return true;
+        });
+    }
+
+    applySeparatorScheme(id) {
+        return this.configure((_, settings) => {
+            if (!settings.locked) return this.activate(settings, settings.separatorSchemes.find(s => s.id === id));
+        });
     }
 
     clearSchemes() {
-        const settings = this.config.separatorSettings;
-        if (settings.locked) return false;
-        const previous = settings.separatorSchemes;
-        settings.separatorSchemes = previous.filter(s => s.isDefault);
-        const fallback = settings.separatorSchemes.find(s => s.id === 'default') || settings.separatorSchemes[0];
-        if (fallback ? this.applySeparatorScheme(fallback.id) : this.saveData('config')) return true;
-        this.config.separatorSettings.separatorSchemes = previous;
-        return false;
+        return this.configure((_, settings) => {
+            if (settings.locked) return;
+            settings.separatorSchemes = settings.separatorSchemes.filter(s => s.isDefault || s.id === 'default');
+            return this.activate(settings, settings.separatorSchemes.find(s => s.id === 'default'));
+        });
     }
 
     // Pending order lines are never written to the backup.

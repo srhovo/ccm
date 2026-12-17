@@ -2,27 +2,133 @@ class ClubCardApp {
     constructor() {
         initDialogs();
         this.manager = new BossManager();
+        this.ready = this.start();
+    }
+
+    async start() {
+        const m = this.manager;
+        try {
+            await m.initialize(() => {
+                m.closed = true;
+                reportFailure(new Error('数据库连接已关闭。请刷新并核对最后一笔记录。'));
+            });
+        } catch (error) {
+            this.showRecovery(error);
+            return false;
+        }
         this.directory = new Directory(this);
         this.orders = new Orders(this);
-        this.schemes = new SchemeEditor(this.manager, () => this.orders.render());
+        this.schemes = new SchemeEditor(m, () => this.orders.render());
         this.backup = new Backup(this);
         this.renderClub();
         this.directory.refresh();
         this.bindEvents();
-        if (this.manager.dataWarnings.length) {
-            $('storage-state').textContent = this.manager.dataWarnings[0];
-            notify(this.manager.dataWarnings[0], true);
+        this.watchWrites();
+        $('startup').hidden = true;
+        for (const area of document.querySelectorAll('body > header, main, body > footer')) area.hidden = false;
+        this.saved();
+        if (m.migrated) notify(`已迁移 ${m.head.bossCount} 位老板、${m.head.recordCount} 条记录，旧版原件已保留`);
+        return true;
+    }
+
+    showRecovery(error) {
+        const m = this.manager;
+        const message = $('startup-message');
+        $('startup').querySelector('h2').textContent = '账本暂时无法打开';
+        message.textContent = storageMessage(error) + ' 请勿清除网站数据。';
+        $('startup-actions').hidden = false;
+        $('reload-ledger').onclick = () => location.reload();
+        let legacy;
+        try {
+            const config = localStorage.getItem('clubCardConfig');
+            const bosses = localStorage.getItem('clubCardBosses');
+            if (config !== null || bosses !== null) {
+                legacy = JSON.stringify({ clubCardConfig: config, clubCardBosses: bosses }, null, 2);
+            }
+        } catch { /* The browser may deny access to both storage APIs. */ }
+        $('rescue-legacy').hidden = !legacy;
+        $('rescue-legacy').onclick = () => downloadJSON(legacy, 'CCM旧版原始数据.json');
+        if (m.store && !m.emptyDatabase) {
+            // The previous ledger may still be readable even if the current
+            // directory or history count fails validation.
+            m.store.beforeImport().then(text => {
+                if (!m.validateImportPayload(text).ok) return;
+                $('rescue-checkpoint').hidden = false;
+                $('rescue-checkpoint').onclick = () => downloadJSON(text, 'CCM导入前备份.json');
+            }).catch(() => {});
         }
+        // Never replace a database we could not read. Only an inspected, empty
+        // database can be seeded with a user-selected backup here.
+        $('rescue-label').hidden = !m.emptyDatabase;
+        $('rescue-file').disabled = !m.emptyDatabase;
+        $('rescue-file').onchange = async event => {
+            const file = event.target.files[0];
+            if (!file) return;
+            event.target.disabled = true;
+            try {
+                const data = m.decodeBackup(await file.text());
+                const { bossCount, recordCount } = m.getDataStats(data.bosses);
+                if (!confirm(`从备份恢复 ${bossCount} 位老板、${recordCount} 条记录？旧版原始数据仍会保留。`)) return;
+                await m.store.write(0, { type: 'replace', ...data });
+                m.markInitialized();
+                location.reload();
+            } catch (failure) {
+                message.textContent = '未恢复。' + storageMessage(failure);
+            } finally {
+                event.target.disabled = false;
+                event.target.value = '';
+            }
+        };
+    }
+
+    saved() {
+        const state = $('storage-state');
+        state.classList.remove('danger');
+        state.innerHTML = '<i></i>本机账本 · 已保存';
+        if (this.manager.markerUnavailable) state.textContent = '已保存到数据库，浏览器限制了迁移标记写入';
+    }
+
+    watchWrites() {
+        const m = this.manager;
+        let frozen = false;
+        m.onBusy = (busy, type, committed) => {
+            frozen = busy && type !== 'config';
+            document.body.setAttribute('aria-busy', String(busy));
+            if (busy) $('storage-state').textContent = '正在保存…';
+            else if (committed) this.saved();
+            else {
+                $('storage-state').classList.add('danger');
+                $('storage-state').textContent = '本次未保存，请查看提示';
+                if (type === 'config') {
+                    this.renderClub();
+                    this.schemes.render();
+                }
+            }
+        };
+        // Keep the exact receipt inputs stable until commit, including while
+        // an import is preparing its recovery copy. Do not queue double taps.
+        for (const name of ['click', 'submit', 'beforeinput', 'keydown', 'cancel', 'drop']) {
+            document.addEventListener(name, e => {
+                if (!frozen) return;
+                e.preventDefault();
+                e.stopImmediatePropagation();
+            }, true);
+        }
+        window.addEventListener('beforeunload', event => {
+            if (m.busy) {
+                event.preventDefault();
+                event.returnValue = true;
+            }
+        });
     }
 
     bindEvents() {
         const manager = this.manager;
         bind({
             'club-btn': () => openDialog('club-modal'),
-            'lock-btn': () => {
-                const locked = manager.toggleLock();
+            'lock-btn': async () => {
+                const locked = await manager.toggleLock();
                 this.renderClub();
-                if (manager.lastSaveError) return notify('保存失败，锁定状态未更改', true);
                 notify(locked ? '俱乐部名称已锁定' : '俱乐部名称已解锁');
             },
             'copy-and-consume-btn': () => this.copyAndConsume(),
@@ -38,17 +144,16 @@ class ClubCardApp {
                 notify('已清除所有消费/充值输入框内容');
             }
         });
-        on('club-name', 'change', e => {
-            manager.updateClubName(e.target.value);
+        on('club-name', 'change', async e => {
+            await manager.updateClubName(e.target.value);
             this.renderClub();
-            if (manager.lastSaveError) return notify('保存失败，名称未更改', true);
             notify('俱乐部名称已更新');
         });
         on('club-name', 'keydown', e => {
             if (e.key === 'Enter' && !e.isComposing) e.target.blur();
         });
-        on('auto-lock', 'change', e => {
-            const saved = manager.setAutoLock(e.target.checked);
+        on('auto-lock', 'change', async e => {
+            const saved = await manager.setAutoLock(e.target.checked);
             this.renderClub();
             if (!saved) return notify('保存失败，设置未更改', true);
             notify(e.target.checked ? '已启用启动时自动锁定' : '已禁用启动时自动锁定');
@@ -65,12 +170,12 @@ class ClubCardApp {
 
     selectBoss(name) { this.directory.select(name); }
 
-    recharge() {
+    async recharge() {
         if (!this.manager.currentBoss) return notify('请先选择一位老板', true);
         const input = $('operation-amount');
         const amount = this.manager.parseMoney(input.value);
         if (amount === null) return notify('请输入有效的金额', true);
-        if (!this.manager.recharge(amount, $('vip-note').value)) return notify('充值失败', true);
+        if (!await this.manager.recharge(amount, $('vip-note').value)) return notify('充值失败', true);
         this.directory.refresh();
         this.generateCard('recharge');
         input.value = '';
@@ -78,9 +183,9 @@ class ClubCardApp {
         notify(`充值成功: ${amount}元，模板已生成`);
     }
 
-    updateBossInfo() {
+    async updateBossInfo() {
         if (!this.manager.currentBoss) return notify('请先选择一位老板', true);
-        if (!this.manager.updateBossInfo($('co-holder').value, $('vip-note').value)) {
+        if (!await this.manager.updateBossInfo($('co-holder').value, $('vip-note').value)) {
             return notify('保存失败，老板信息未修改', true);
         }
         this.directory.refresh();
@@ -88,17 +193,27 @@ class ClubCardApp {
         notify('老板信息已更新');
     }
 
-    // Commit once, render the receipt while inputs still exist, then clear
-    // synchronously. Clipboard permission or latency cannot repeat a debit.
     async copyAndConsume() {
-        const result = this.manager.consume({
+        if (this.manager.busy) return;
+        const debit = this.manager.consume({
             amount: $('operation-amount').value,
             project: $('operation-project').value,
             note: $('vip-note').value
         });
-        if (!result.success) return notify(result.message, true);
+        const clipboard = this.manager.busy ? prepareClipboard() : null;
+        let result;
+        try {
+            result = await debit;
+        } catch (error) {
+            clipboard?.cancel();
+            throw error;
+        }
+        if (!result.success) {
+            clipboard?.cancel();
+            return notify(result.message, true);
+        }
         this.generateCard();
-        const pending = this.copyCardToClipboard();
+        const pending = clipboard ? clipboard.finish($('card-content').textContent) : this.copyCardToClipboard();
         $('vip-note').value = '';
         this.orders.clear();
         this.directory.refresh();

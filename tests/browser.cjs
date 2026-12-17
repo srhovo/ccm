@@ -1,7 +1,14 @@
 const { run, assert } = require('./helpers.cjs');
 
 async function mobile(page) {
-    const click = id => page.locator('#' + id).click();
+    const idle = async () => {
+        await page.evaluate(() => app.manager.pendingSettings);
+        await page.waitForFunction(() => !app.manager.busy);
+    };
+    const click = async id => {
+        await page.locator('#' + id).click();
+        await idle();
+    };
     const fill = (id, value) => page.fill('#' + id, value);
     const state = () => page.evaluate(() => app.manager.exportData());
     const selected = () => page.evaluate(() => app.manager.currentBoss);
@@ -16,6 +23,7 @@ async function mobile(page) {
     assert.equal(await page.evaluate(() => document.activeElement.id), 'club-btn');
     await fill('new-boss-name', '小雪');
     await page.press('#new-boss-name', 'Enter');
+    await idle();
     assert.equal(await selected(), '小雪');
     await fill('operation-amount', '200.01');
     await click('recharge-btn');
@@ -80,6 +88,7 @@ async function mobile(page) {
     assert.equal(await state(), after);
     assert.equal(await page.evaluate(() => copies.at(-1)), await text('card-content'));
     await click('view-history-btn');
+    await page.waitForSelector('.history-item');
     assert.equal(await page.locator('.history-item').count(), 3);
     await click('close-history-modal');
     await click('open-separator-settings-btn');
@@ -105,36 +114,42 @@ async function failures(page) {
         const m = app.manager;
         const checks = [];
         const check = (value, label) => { if (!value) throw new Error(label); checks.push(label); };
-        m.addBoss('小阳', '小雪', 10);
+        await m.addBoss('小阳', '小雪', 10);
         m.selectBoss('小阳');
-        const snapshot = () => JSON.stringify([m.exportData(), m.currentBoss, localStorage.clubCardConfig, localStorage.clubCardBosses]);
-        const before = snapshot();
-        const write = Storage.prototype.setItem;
-        let failedKey = 'clubCardBosses';
-        Storage.prototype.setItem = function(key, value) {
-            if (key === failedKey) throw new DOMException('quota', 'QuotaExceededError');
-            return write.call(this, key, value);
+        const snapshot = async () => JSON.stringify([await m.exportData(), m.currentBoss, m.head]);
+        const before = await snapshot();
+        // Inject a real IDB transaction abort at the last write. All queued
+        // record, account, recovery and configuration requests must roll back.
+        const put = IDBObjectStore.prototype.put;
+        IDBObjectStore.prototype.put = function(value, key) {
+            const request = put.call(this, value, key);
+            if (this.name === 'meta') this.transaction.abort();
+            return request;
         };
-        check(!m.recharge(5) && snapshot() === before, 'recharge rollback');
-        check(!m.consume({ amount: 1 }).success && snapshot() === before, 'debit rollback');
-        check(!m.updateBossInfo('x', 'changed') && snapshot() === before, 'info rollback');
-        check(!m.updateBoss('小阳', { name: '月' }).success && snapshot() === before, 'rename rollback');
-        check(!m.deleteBoss('小阳').success && snapshot() === before, 'delete rollback');
-        check(!m.addBoss('月').success && snapshot() === before, 'add rollback');
-        check(!m.importData('{"config":{"clubName":"other"},"bosses":{}}') && snapshot() === before, 'second key rollback');
-        failedKey = 'clubCardConfig';
-        check(!m.toggleLock() && snapshot() === before, 'lock rollback');
-        check(!m.updateSeparatorSettings('single', 'a') && snapshot() === before, 'separator rollback');
-        Storage.prototype.setItem = write;
-        const payload = JSON.parse(m.exportData());
+        const fail = async (label, action) => {
+            let rejected = false;
+            try { rejected = await action() === false; } catch { rejected = true; }
+            check(rejected && await snapshot() === before, label);
+        };
+        await fail('recharge rollback', () => m.recharge(5));
+        await fail('debit rollback', () => m.consume({ amount: 1 }));
+        await fail('info rollback', () => m.updateBossInfo('x', 'changed'));
+        await fail('rename rollback', () => m.updateBoss('小阳', { name: '月' }));
+        await fail('delete rollback', () => m.deleteBoss('小阳'));
+        await fail('add rollback', () => m.addBoss('月'));
+        await fail('import rollback', () => m.importData('{"config":{"clubName":"other"},"bosses":{}}'));
+        await fail('lock rollback', () => m.toggleLock());
+        await fail('separator rollback', () => m.updateSeparatorSettings('single', 'a'));
+        IDBObjectStore.prototype.put = put;
+        const payload = JSON.parse(await m.exportData());
         for (const bad of [
             { ...payload, bosses: { x: { name: '__proto__' } } },
             { ...payload, bosses: { a: { name: 'b' }, b: {} } },
-            { ...payload, bosses: Object.fromEntries(Array.from({ length: 51 }, (_, n) => [n, {}])) },
+            { ...payload, bosses: { invalid: { records: [null] } } },
             { ...payload, config: { separatorSettings: { mode: 'bad' } } }
         ]) {
             const raw = JSON.stringify(bad);
-            check(!m.validateImportPayload(raw).ok && !m.importData(raw) && snapshot() === before, 'invalid backup');
+            check(!m.validateImportPayload(raw).ok && !await m.importData(raw) && await snapshot() === before, 'invalid backup');
         }
         app.backup.showImportModal();
         const source = document.getElementById('import-data');
@@ -142,13 +157,13 @@ async function failures(page) {
         const tooMany = { config: {}, bosses: { x: { records: Array.from({ length: 5001 }, () => ({ amount: 1 })) } } };
         source.value = JSON.stringify(tooMany);
         source.dispatchEvent(new Event('input'));
-        check(!confirm.disabled && document.querySelector('#import-validate-pill').textContent.includes('5,000') &&
-            snapshot() === before, 'record cap warning');
+        check(!confirm.disabled && document.querySelector('#import-validate-pill').textContent.includes('5001') &&
+            await snapshot() === before, 'no record truncation');
         const file = { name: 'test.json', type: 'application/json', size: 100, text: async () => m.exportData() };
         await app.backup.handleImportFileSelection(file);
-        check(!confirm.disabled && snapshot() === before, 'preflight only');
-        await app.backup.handleImportFileSelection({ ...file, size: 6 * 1024 ** 2 });
-        check(confirm.disabled && !source.value, 'size rejection');
+        check(!confirm.disabled && await snapshot() === before, 'preflight only');
+        await app.backup.handleImportFileSelection({ ...file, size: 0 });
+        check(confirm.disabled && !source.value, 'empty rejection');
         await app.backup.handleImportFileSelection({ ...file, name: 'test.zip' });
         check(confirm.disabled, 'extension rejection');
         let resolve;
@@ -163,32 +178,31 @@ async function failures(page) {
         document.getElementById('cancel-import-btn').click();
         resolve(m.exportData());
         await pendingClose;
-        check(!source.value && confirm.disabled && snapshot() === before, 'late read after dismiss');
+        check(!source.value && confirm.disabled && await snapshot() === before, 'late read after dismiss');
         localStorage.clubCardConfig = '{';
         return checks.length;
     });
     await page.reload();
-    assert.equal(await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('clubCardConfig_corrupt_')).length), 1);
+    assert.ok(await page.evaluate(() => app.ready));
     assert.equal(await page.textContent('#boss-count'), '1');
-    console.log('PASS', result, 'failure/validation checks + corrupt storage recovery');
+    console.log('PASS', result, 'failure/validation checks + stale legacy data ignored');
 }
 
 async function layout(page) {
-    await page.evaluate(() => {
+    await page.evaluate(async () => {
         const m = app.manager;
         const unsafe = '<img src="x" onerror="window.injected=true">';
         const long = '超级长的名字'.repeat(10) + '💜';
         const bosses = {};
         for (let i = 0; i < 50; i++) bosses[long + i] = { coHolder: 'x'.repeat(120), remaining: 999999999999.99, totalRecharge: 999999999999.99 };
         bosses[long + 0].records = Array.from({ length: 5000 }, (_, i) => ({ amount: i, note: unsafe + i, type: '消费' }));
-        m.importData(JSON.stringify({ config: { clubName: 'A'.repeat(120) }, bosses }));
+        await m.importData(JSON.stringify({ config: { clubName: 'A'.repeat(120) }, bosses }));
         app.renderClub();
         app.selectBoss(long + 0);
         app.generateCard();
         m.addProjectToCurrent({ amount: 50, peiwanNames: [unsafe], projectType: 'X'.repeat(120) });
         app.orders.render(true);
     });
-    assert.ok(await page.isVisible('#history-warning'));
     const sizes = [[320,568],[360,640],[375,667],[390,844],[430,932],[540,720],[760,800],[768,1024],[820,430],[1024,768],[1051,760],[1280,720],[1366,768],[1440,900]];
     const problems = [];
     for (const [width, height] of sizes) {
@@ -206,10 +220,11 @@ async function layout(page) {
     assert.deepEqual(problems, []);
     await page.setViewportSize({ width: 320, height: 568 });
     await page.evaluate(() => app.directory.showHistory());
+    await page.waitForSelector('.history-item');
     assert.equal(await page.locator('.history-item').count(), 60);
-    await page.evaluate(() => {
+    await page.evaluate(async () => {
         const more = document.querySelector('#more-history');
-        for (let i = 0; i < 84 && !more.hidden; i++) more.click();
+        for (let i = 0; i < 84 && !more.hidden; i++) await more.onclick();
     });
     assert.equal(await page.locator('.history-item').count(), 5000);
     assert.equal(await page.locator('.history-item b').last().innerText(), '-0.00');
@@ -217,7 +232,7 @@ async function layout(page) {
     await page.keyboard.press('Escape');
     await page.waitForSelector('#history-modal:not([open])', { state: 'attached' });
     assert.equal(await page.locator('.history-item').count(), 0);
-    for (const id of ['club-btn', 'open-separator-settings-btn', 'extract-order-btn', 'export-data-btn', 'import-data-btn']) {
+    for (const id of ['club-btn', 'open-separator-settings-btn', 'extract-order-btn', 'export-data-btn', 'import-data-btn', 'open-storage']) {
         await page.locator('#' + id).click();
         const overflow = await page.evaluate(() => [...document.querySelectorAll('dialog[open], dialog[open] .body,dialog[open] footer')]
             .some(el => el.scrollWidth > el.clientWidth + 1 || el.getBoundingClientRect().bottom > innerHeight + 1));

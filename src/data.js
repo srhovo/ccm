@@ -1,12 +1,7 @@
-// Compatibility limits from the original single-file application.
-const RECORD_LIMIT = 5000;
-const BOSS_LIMIT = 50;
-
 class CardData {
     constructor() {
-        this.bosses = {};
+        this.bosses = Object.create(null);
         this.currentBoss = null;
-        this.dataWarnings = [];
         this.lastImportError = '';
         this.config = {
             clubName: "𝑺𝒆𝒆·𝑪𝑳𝑼𝑩",
@@ -29,7 +24,8 @@ class CardData {
             }
         };
         this.defaultConfig = this.cloneData(this.config);
-        this.loadData();
+        this.pendingSettings = Promise.resolve();
+        this.busy = false;
     }
 
     cloneData(value) {
@@ -67,45 +63,6 @@ class CardData {
         return (normalized === null ? 0 : normalized).toFixed(digits);
     }
 
-    restoreStorageValue(key, value) {
-        try {
-            if (value === null || value === undefined) localStorage.removeItem(key);
-            else localStorage.setItem(key, value);
-        } catch (error) {
-            console.error(`恢复存储 ${key} 失败:`, error);
-        }
-    }
-
-    getStorageValue(key) {
-        try { return localStorage.getItem(key); }
-        catch (error) {
-            this.dataWarnings.push(`${key} 无法读取，已使用内存数据继续运行`);
-            console.error(`读取存储 ${key} 失败:`, error);
-            return null;
-        }
-    }
-
-    safeParseStorage(key, fallback) {
-        let raw = null;
-        try {
-            raw = this.getStorageValue(key);
-            if (raw === null) return this.cloneData(fallback);
-            return JSON.parse(raw);
-        } catch (error) {
-            if (raw !== null) {
-                const backupKey = `${key}_corrupt_${Date.now()}`;
-                try {
-                    localStorage.setItem(backupKey, raw);
-                    this.dataWarnings.push(`${key} 数据损坏，已使用安全默认值并保留损坏副本`);
-                } catch {
-                    this.dataWarnings.push(`${key} 数据损坏，无法保留副本，请检查存储空间`);
-                }
-            }
-            console.error(`读取 ${key} 失败:`, error);
-            return this.cloneData(fallback);
-        }
-    }
-
     normalizeSeparatorScheme(raw, fallback = null, strict = false) {
         if (!this.isPlainObject(raw)) {
             if (strict) throw new Error('分隔符方案格式无效');
@@ -137,7 +94,7 @@ class CardData {
             if (strict) throw new Error('分隔符设置格式无效');
             return fallback;
         }
-        const result = fallback;
+        const result = { ...fallback };
         if (raw.mode !== undefined) {
             if (!['single', 'multiple'].includes(raw.mode)) {
                 if (strict) throw new Error('分隔符模式无效');
@@ -158,22 +115,20 @@ class CardData {
                 if (strict) throw new Error('分隔符方案库格式无效');
             } else {
                 const schemes = [];
-                raw.separatorSchemes.slice(0, 100).forEach(item => {
+                const ids = new Set();
+                raw.separatorSchemes.forEach(item => {
                     const normalized = this.normalizeSeparatorScheme(item, null, strict);
-                    if (normalized && !schemes.some(current => current.id === normalized.id)) schemes.push(normalized);
+                    if (normalized && !ids.has(normalized.id)) {
+                        ids.add(normalized.id);
+                        schemes.push(normalized);
+                    }
                 });
                 result.separatorSchemes = schemes;
             }
         }
-        // Preserve the legacy fallback to the first scheme when a nonempty
-        // external library omits "default". An empty list cannot be applied.
-        if (!result.separatorSchemes.length) {
-            if (strict) throw new Error('分隔符方案库不能为空');
-            result.separatorSchemes = this.cloneData(this.defaultConfig.separatorSettings.separatorSchemes);
+        if (!result.separatorSchemes.some(item => item.id === 'default')) {
+            result.separatorSchemes.unshift(fallback.separatorSchemes[0]);
         }
-        const first = result.separatorSchemes[0];
-        const defaultScheme = this.normalizeSeparatorScheme(first, first);
-        if (!result.separatorSchemes.some(item => item.id === 'default')) result.separatorSchemes.unshift(defaultScheme);
         const requestedId = this.normalizeText(raw.currentSchemeId || result.currentSchemeId, 80);
         result.currentSchemeId = result.separatorSchemes.some(item => item.id === requestedId) ? requestedId : 'default';
         return result;
@@ -209,7 +164,7 @@ class CardData {
             note: this.normalizeText(raw.note || '', 1000, false),
             timestamp: this.normalizeText(raw.timestamp || new Date().toLocaleString('zh-CN'), 80)
         };
-        if (raw.project !== undefined) record.project = this.normalizeText(raw.project, 2000, false);
+        if (raw.project !== undefined) record.project = String(raw.project ?? '');
         for (const field of ['before', 'after']) {
             if (raw[field] !== undefined) {
                 const value = this.parseMoney(raw[field], { allowZero: true });
@@ -240,7 +195,7 @@ class CardData {
         if (raw.records !== undefined && !Array.isArray(raw.records)) {
             if (strict) throw new Error(`老板 ${name} 交易记录格式无效`);
         }
-        const records = (Array.isArray(raw.records) ? raw.records : []).slice(0, RECORD_LIMIT).map(item => this.normalizeRecord(item, strict)).filter(Boolean);
+        const records = (Array.isArray(raw.records) ? raw.records : []).map(item => this.normalizeRecord(item, strict)).filter(Boolean);
         return {
             name,
             coHolder: this.normalizeText(raw.coHolder ?? '🈚️', 120, false),
@@ -259,9 +214,8 @@ class CardData {
             return {};
         }
         const keys = Object.keys(raw);
-        if (strict && keys.length > BOSS_LIMIT) throw new Error('老板数量超过上限');
-        const result = {};
-        keys.slice(0, BOSS_LIMIT).forEach(key => {
+        const result = Object.create(null);
+        keys.forEach(key => {
             const boss = this.normalizeBoss(raw[key], key, strict);
             if (!boss) return;
             if (Object.prototype.hasOwnProperty.call(result, boss.name)) {
@@ -273,77 +227,94 @@ class CardData {
         return result;
     }
 
-    oversizedHistories(bosses) {
-        if (!this.isPlainObject(bosses)) return 0;
-        return Object.values(bosses).filter(boss =>
-            Array.isArray(boss?.records) && boss.records.length > RECORD_LIMIT
-        ).length;
-    }
-
-    loadData() {
-        this.hasSavedBosses = false;
-        const savedConfig = this.safeParseStorage('clubCardConfig', this.defaultConfig);
-        const savedBosses = this.safeParseStorage('clubCardBosses', {});
-        if (this.oversizedHistories(savedBosses)) {
-            this.dataWarnings.push('部分历史超出上限，每位老板仅读入前 5,000 条记录');
-        }
-        this.config = this.normalizeConfig(savedConfig, false);
-        this.bosses = this.normalizeBosses(savedBosses, false);
-        if (this.currentBoss && !this.bosses[this.currentBoss]) this.currentBoss = null;
-        return this.bosses;
-    }
-
-    // Only the baseline two keys are durable. Revert the first write if the
-    // second fails. No JSON roundtrip of every history on a settings-only edit.
-    saveData(scope = 'both') {
-        const configKey = 'clubCardConfig';
-        const bossesKey = 'clubCardBosses';
-        let oldConfig;
-        let wroteConfig = false;
-        try {
-            oldConfig = localStorage.getItem(configKey);
-            const config = JSON.stringify(this.config);
-            const writeBosses = scope !== 'config' || !this.hasSavedBosses || localStorage.getItem(bossesKey) === null;
-            const bosses = writeBosses ? JSON.stringify(this.bosses) : null;
-            if (config !== oldConfig) {
-                localStorage.setItem(configKey, config);
-                wroteConfig = true;
+    async initialize(onClose) {
+        this.store = await connectLedger(onClose);
+        let state = await this.store.load();
+        if (!state) {
+            this.emptyDatabase = true;
+            if (localStorage.getItem(MIGRATED)) {
+                throw new Error('检测到以前的迁移标记，但当前账本不存在。为避免回退到过期余额，请从最新备份恢复。');
             }
-            if (writeBosses) localStorage.setItem(bossesKey, bosses);
-            this.hasSavedBosses = true;
-            this.lastSaveError = '';
-            return true;
-        } catch (error) {
-            if (wroteConfig) this.restoreStorageValue(configKey, oldConfig);
-            this.lastSaveError = error.message || '未知错误';
-            return false;
+            const config = localStorage.getItem('clubCardConfig');
+            const bosses = localStorage.getItem('clubCardBosses');
+            let initial;
+            try {
+                initial = {
+                    config: this.normalizeConfig(config === null ? this.defaultConfig : JSON.parse(config), true),
+                    bosses: this.normalizeBosses(bosses === null ? {} : JSON.parse(bosses), true)
+                };
+            } catch (error) {
+                throw new Error('旧数据未通过校验，原件已保留。' + error.message);
+            }
+            // A second tab can open concurrently. The version check happens
+            // inside the write transaction, so only one migration can commit.
+            try {
+                state = await this.store.write(0, { type: 'replace', ...initial });
+            } catch (error) {
+                state = await this.store.load();
+                if (!state) throw error;
+            }
+            this.migrated = config !== null || bosses !== null;
+            this.emptyDatabase = false;
+        }
+        this.accept(state);
+        this.markInitialized();
+    }
+
+    markInitialized() {
+        try { localStorage.setItem(MIGRATED, '1'); }
+        catch { this.markerUnavailable = true; }
+    }
+
+    accept({ head, bosses, row }, old) {
+        this.head = head;
+        this.config = head.config;
+        if (bosses) this.bosses = bosses;
+        if (old && old.name !== row?.name) {
+            delete this.bosses[old.name];
+            if (this.currentBoss === old.name) this.currentBoss = row?.name ?? null;
+        }
+        if (row) this.bosses[row.name] = row;
+        if (this.currentBoss && !this.bosses[this.currentBoss]) this.currentBoss = null;
+    }
+
+    // Staged changes are invisible until the database transaction completes.
+    async commit(change) {
+        if (this.busy) throw new Error('正在保存，请稍后操作。');
+        if (!this.head || this.closed) throw new Error('账本未就绪，请刷新后核对。');
+        this.busy = true;
+        let committed = false;
+        try {
+            this.onBusy?.(true, change.type);
+            const version = this.head.version;
+            if (change.type === 'replace') change.previous = await this.exportData();
+            const state = await this.store.write(version, change);
+            this.accept(state, change.old);
+            committed = true;
+        } finally {
+            this.busy = false;
+            this.onBusy?.(false, change.type, committed);
         }
     }
 
-    exportData() {
+    async exportData() {
+        const { config, version } = this.head;
+        const bosses = await this.store.snapshot(version, Object.values(this.bosses));
         return JSON.stringify({
-            schemaVersion: 1,
-            app: 'CCM',
-            config: this.config,
-            bosses: this.bosses,
-            exportTime: new Date().toISOString()
+            schemaVersion: 1, app: 'CCM', config, bosses, exportTime: new Date().toISOString()
         }, null, 2);
     }
 
-    getDataStats(bosses = this.bosses) {
-        const names = Object.keys(bosses);
-        let recordCount = 0;
-        names.forEach(name => {
-            const boss = bosses[name];
-            if (boss && Array.isArray(boss.records)) recordCount += boss.records.length;
-        });
-        return { bossCount: names.length, recordCount };
+    getDataStats(bosses) {
+        if (!bosses) return { bossCount: this.head.bossCount, recordCount: this.head.recordCount };
+        const rows = Object.values(bosses);
+        return { bossCount: rows.length, recordCount: rows.reduce((n, b) => n + b.records.length, 0) };
     }
 
     // Use the same strict normalizers for preflight and commit. Preview never
     // touches storage, the selection or the running configuration.
     decodeBackup(text, preview = false) {
-        const data = JSON.parse(text);
+        const data = JSON.parse(text.replace(/^\uFEFF/, ''));
         if (!this.isPlainObject(data)) throw new Error(preview ? '内容必须是对象' : '导入内容必须是对象');
         if (data.schemaVersion !== undefined && (!Number.isInteger(data.schemaVersion) || data.schemaVersion > 1)) {
             throw new Error(preview ? `不支持的备份版本 ${data.schemaVersion}` : '不支持的备份版本');
@@ -353,32 +324,28 @@ class CardData {
         }
         return {
             config: this.normalizeConfig(data.config, true),
-            bosses: this.normalizeBosses(data.bosses, true),
-            ...(preview ? { truncated: this.oversizedHistories(data.bosses) } : {})
+            bosses: this.normalizeBosses(data.bosses, true)
         };
     }
 
     validateImportPayload(text) {
         if (typeof text !== 'string' || !text.trim()) return { ok: false, message: '内容为空' };
         try {
-            const { bosses, truncated } = this.decodeBackup(text, true);
-            return { ok: true, message: '格式校验通过', ...this.getDataStats(bosses), ...(truncated ? { truncated } : {}) };
+            const { bosses } = this.decodeBackup(text, true);
+            return { ok: true, message: '格式校验通过', ...this.getDataStats(bosses) };
         } catch (error) {
             return { ok: false, message: error.message || 'JSON 解析失败' };
         }
     }
 
-    importData(text) {
-        const previous = { config: this.config, bosses: this.bosses, currentBoss: this.currentBoss };
+    async importData(text) {
         try {
-            Object.assign(this, this.decodeBackup(text));
-            if (!this.currentBoss || !Object.hasOwn(this.bosses, this.currentBoss)) this.currentBoss = null;
-            if (!this.saveData()) throw new Error('写入本地存储失败');
+            const data = this.decodeBackup(text);
+            await this.commit({ type: 'replace', ...data });
             this.lastImportError = '';
             return true;
         } catch (error) {
-            Object.assign(this, previous);
-            this.lastImportError = error.message || '未知错误';
+            this.lastImportError = storageMessage(error);
             return false;
         }
     }

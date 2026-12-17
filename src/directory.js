@@ -3,6 +3,11 @@ class Directory {
         this.app = app;
         this.manager = app.manager;
         this.rows = new Map();
+        this.limit = 60;
+        on('more-bosses', 'click', () => {
+            this.limit += 60;
+            this.drawRows();
+        });
         this.narrow = matchMedia('(max-width: 760px)');
         this.narrow.addEventListener('change', () => this.expand(!this.narrow.matches || !this.manager.currentBoss));
         bind({
@@ -10,17 +15,17 @@ class Directory {
             'save-boss-edit-btn': () => this.saveEdit(),
             'view-history-btn': () => this.showHistory()
         });
-        on('new-boss-form', 'submit', e => {
+        on('new-boss-form', 'submit', async e => {
             e.preventDefault();
             const input = $('new-boss-name');
             if (!input.value.trim()) return notify('请输入老板姓名', true);
-            const result = this.manager.addBoss(input.value);
+            const result = await this.manager.addBoss(input.value);
             if (!result.success) return notify(result.message, true);
             input.value = $('boss-search').value = '';
             this.select(result.boss.name);
             this.rows.get(result.boss.name)?.scrollIntoView({ block: 'nearest' });
         });
-        on('boss-search', 'input', () => this.filter());
+        on('boss-search', 'input', () => { this.limit = 60; this.filter(); });
         on('boss-list', 'click', e => {
             const item = e.target.closest('.boss-item');
             if (!item) return;
@@ -59,12 +64,16 @@ class Directory {
         return row;
     }
 
-    // Patch rows in place. Filtering never rebuilds the list or moves focus.
-    refresh() {
-        const names = this.manager.getBossList();
+    // Limit initial DOM size without imposing a limit on searchable accounts.
+    drawRows() {
+        const names = this.matches.slice(0, this.limit);
+        const current = this.manager.currentBoss;
+        if (current && !names.includes(current) && this.matches.includes(current)) names.unshift(current);
+        const visible = new Set(names);
+        $('more-bosses').hidden = visible.size >= this.matches.length;
         const list = $('boss-list');
         for (const [name, row] of this.rows) {
-            if (!this.manager.findBossByName(name)) {
+            if (!visible.has(name)) {
                 row.remove();
                 this.rows.delete(name);
             }
@@ -86,15 +95,12 @@ class Directory {
             }
             button.title = name + ' · ' + balance + ' · ' + total;
         });
-        $('boss-count').textContent = names.length;
+    }
+
+    refresh() {
+        $('boss-count').textContent = this.manager.getBossCount();
         this.filter();
         const boss = this.manager.currentBoss && this.manager.findBossByName(this.manager.currentBoss);
-        const warning = $('history-warning');
-        const count = boss?.records.length || 0;
-        warning.hidden = count < RECORD_LIMIT - 100;
-        if (!warning.hidden) {
-            warning.textContent = `当前已有 ${count} 条记录。刷新或导入只读取前 5,000 条，请及时导出完整备份。`;
-        }
         const wide = boss && (boss.name.length > 12 || boss.coHolder.length > 18 ||
             boss.totalRecharge >= 10000 || boss.remaining >= 10000);
         $('current-boss-info').classList.toggle('wide', Boolean(wide));
@@ -107,15 +113,15 @@ class Directory {
     }
 
     filter() {
-        const visible = new Set(this.manager.searchBosses($('boss-search').value));
-        for (const [name, row] of this.rows) row.hidden = !visible.has(name);
-        $('boss-stats').textContent = `搜索到 ${visible.size} 位老板`;
-        $('boss-list').hidden = !visible.size;
+        this.matches = this.manager.searchBosses($('boss-search').value);
+        this.drawRows();
+        $('boss-stats').textContent = `搜索到 ${this.matches.length} 位老板`;
+        $('boss-list').hidden = !this.matches.length;
         const empty = $('empty-list');
-        empty.hidden = visible.size > 0;
-        if (!visible.size) {
-            empty.querySelector('strong').textContent = this.rows.size ? '未找到匹配的老板' : '还没有老板';
-            empty.querySelector('p').textContent = this.rows.size ? '换个关键词试试' : '输入姓名，添加第一位老板';
+        empty.hidden = this.matches.length > 0;
+        if (!this.matches.length) {
+            empty.querySelector('strong').textContent = this.manager.getBossCount() ? '未找到匹配的老板' : '还没有老板';
+            empty.querySelector('p').textContent = this.manager.getBossCount() ? '换个关键词试试' : '输入姓名，添加第一位老板';
         }
     }
 
@@ -143,10 +149,10 @@ class Directory {
         openDialog('edit-boss-modal', 'edit-boss-name');
     }
 
-    saveEdit() {
+    async saveEdit() {
         const name = $('edit-boss-name').value.trim();
         if (!name) return notify('老板姓名不能为空', true);
-        const result = this.manager.updateBoss(this.editing, {
+        const result = await this.manager.updateBoss(this.editing, {
             name, coHolder: $('edit-boss-coholder').value.trim(),
             initialBalance: $('edit-boss-initial-balance').value || undefined,
             notes: $('edit-boss-notes').value.trim()
@@ -159,9 +165,9 @@ class Directory {
     }
 
     confirmDelete(name) {
-        confirmAction(`确定要删除老板 "${name}" 吗？此操作不可撤销。`, () => {
+        confirmAction(`确定要删除老板 "${name}" 吗？本机仅保留最近删除的一位，下一次删除或导入将替换恢复记录。`, async () => {
             const selected = this.manager.currentBoss === name;
-            const result = this.manager.deleteBoss(name);
+            const result = await this.manager.deleteBoss(name);
             if (!result.success) return notify(result.message, true);
             if (selected) {
                 $('co-holder').value = '🈚️';
@@ -178,31 +184,45 @@ class Directory {
         const boss = this.manager.currentBoss && this.manager.findBossByName(this.manager.currentBoss);
         if (!boss) return notify('请先选择一位老板', true);
         const content = $('history-content');
-        const records = boss.records;
-        let end = records.length;
+        const version = this.manager.head.version;
+        let end = boss.count;
         content.innerHTML = `<h3>${escapeHTML(boss.name)} 的交易记录</h3>
             <p>总记录数: ${end}</p><div class="history-list"></div>
             ${end ? '<button id="more-history">加载更多</button>' : '<p class="empty">暂无记录</p>'}`;
         openDialog('history-modal');
         if (!end) return;
         const more = $('more-history');
-        const append = () => {
-            const start = Math.max(0, end - 60);
-            const html = records.slice(start, end).reverse().map(record => {
-                const plus = record.type === '充值';
-                const balance = record.before !== undefined && record.after !== undefined
-                    ? `<small>余额: ${this.manager.formatMoney(record.before)} → ${this.manager.formatMoney(record.after)}</small>` : '';
-                return `<div class="history-item">
-                    <div><strong>${escapeHTML(record.type)}</strong> - ${escapeHTML(record.note || record.project || '')}
-                    <small>${escapeHTML(record.timestamp)}</small>${balance}</div>
-                    <b class="${plus ? 'credit' : 'debit'}">${plus ? '+' : '-'}${this.manager.formatMoney(record.amount)}</b>
-                </div>`;
-            });
-            content.querySelector('.history-list').insertAdjacentHTML('beforeend', html.join(''));
-            end = start;
-            if (!end) {
-                more.hidden = true;
+        let loading = false;
+        const append = async () => {
+            if (loading || !end) return;
+            loading = true;
+            more.disabled = true;
+            try {
+                const start = Math.max(0, end - 60);
+                const records = await this.manager.store.history(version, boss, start, end);
+                if (!more.isConnected) return;
+                const html = records.reverse().map(record => {
+                    const plus = record.type === '充值';
+                    const balance = record.before !== undefined && record.after !== undefined
+                        ? `<small>余额: ${this.manager.formatMoney(record.before)} → ${this.manager.formatMoney(record.after)}</small>` : '';
+                    return `<div class="history-item">
+                        <div><strong>${escapeHTML(record.type)}</strong> - ${escapeHTML(record.note || record.project || '')}
+                        <small>${escapeHTML(record.timestamp)}</small>${balance}</div>
+                        <b class="${plus ? 'credit' : 'debit'}">${plus ? '+' : '-'}${this.manager.formatMoney(record.amount)}</b>
+                    </div>`;
+                });
+                content.querySelector('.history-list').insertAdjacentHTML('beforeend', html.join(''));
+                end = start;
+                if (!end) {
+                    more.hidden = true;
+                    this.observer?.disconnect();
+                }
+            } catch (error) {
                 this.observer?.disconnect();
+                if (more.isConnected) reportFailure(error);
+            } finally {
+                loading = false;
+                more.disabled = false;
             }
         };
         more.onclick = append;

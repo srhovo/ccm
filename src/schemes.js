@@ -13,15 +13,14 @@ class SchemeEditor {
                 this.render();
                 openDialog('separator-settings-modal');
             },
-            'separator-lock-btn': () => {
-                const locked = manager.toggleSeparatorLock();
+            'separator-lock-btn': async () => {
+                const locked = await manager.toggleSeparatorLock();
                 this.render();
-                if (manager.lastSaveError) return notify('保存失败，锁定状态未更改', true);
                 notify(locked ? '分隔符号设置已锁定' : '分隔符号设置已解锁');
             },
             'save-separator-btn': () => this.save(),
-            'clear-separators-btn': () => confirmAction('确定要清空所有分隔符号方案吗？默认方案将保留。', () => {
-                if (!manager.clearSchemes()) return notify('保存失败，方案库未清空', true);
+            'clear-separators-btn': () => confirmAction('确定要清空所有分隔符号方案吗？默认方案将保留。', async () => {
+                if (!await manager.clearSchemes()) return notify('保存失败，方案库未清空', true);
                 this.editing = null;
                 this.render();
                 notify('分隔符号方案库已清空（默认方案已保留）');
@@ -30,7 +29,7 @@ class SchemeEditor {
         for (const mode of ['single', 'multiple']) {
             const input = this.input(mode);
             on('separator-mode-' + mode, 'click', () => this.change(mode, input.value));
-            input.addEventListener('change', () => this.change(mode, input.value, false));
+            on(input.id, 'change', () => this.change(mode, input.value, false));
         }
         on('separator-cards-container', 'click', e => this.handleCard(e));
         on('separator-settings-modal', 'dismiss', () => this.onChange());
@@ -50,19 +49,20 @@ class SchemeEditor {
             button.dataset.separator = value;
             list.append(button);
         }
-        list.onclick = e => {
+        list.onclick = handled(e => {
             const preset = e.target.closest('[data-separator]');
-            if (preset) this.change(mode, preset.dataset.separator);
-        };
+            if (preset) return this.change(mode, preset.dataset.separator);
+        });
     }
 
-    change(mode, value, refresh = true) {
-        if (!this.manager.updateSeparatorSettings(mode, value)) {
+    async change(mode, value, refresh = true) {
+        if (!await this.manager.updateSeparatorSettings(mode, value)) {
             this.render();
             return notify('分隔符号设置已锁定或保存失败', true);
         }
         // Preserve the hidden mode's value when toggling between inputs.
         if (refresh) this.render();
+        if (!$('separator-settings-modal').open) this.onChange();
         notify(mode === 'single' ? '统一分隔表情包已更新' : '逐个分隔表情包已更新');
     }
 
@@ -96,18 +96,18 @@ class SchemeEditor {
         controls.forEach(button => { button.disabled = locked; });
     }
 
-    handleCard(e) {
+    async handleCard(e) {
         const row = e.target.closest('.separator-card');
         if (!row || this.settings.locked) return;
         const scheme = this.settings.separatorSchemes[row.dataset.index];
         if (e.target.closest('.separator-card-delete')) {
-            return confirmAction(`确定要删除方案 "${scheme.name}" 吗？`, () => {
-                if (!this.manager.deleteSeparatorScheme(scheme.id)) return notify('方案删除失败', true);
+            return confirmAction(`确定要删除方案 "${scheme.name}" 吗？`, async () => {
+                if (!await this.manager.deleteSeparatorScheme(scheme.id)) return notify('方案删除失败', true);
                 if (this.editing === scheme.id) this.editing = null;
                 this.render();
             });
         }
-        if (!this.manager.applySeparatorScheme(scheme.id)) return notify('方案载入失败', true);
+        if (!await this.manager.applySeparatorScheme(scheme.id)) return notify('方案载入失败', true);
         if (e.target.closest('.separator-card-edit')) {
             this.editing = scheme.id;
             notify(`已载入方案 "${scheme.name}"，修改后点击保存`);
@@ -123,10 +123,10 @@ class SchemeEditor {
         const multiple = mode === 'multiple' ? this.input(mode).value.split(' ').filter(s => s.trim()) : [];
         const editing = separatorSchemes.find(s => s.id === this.editing);
         const value = editing?.name || (mode === 'single' ? '统一' : '逐个') + '表情包方案';
-        confirmAction(editing ? '请输入修改后的方案名称' : '请输入方案名称', name => {
+        confirmAction(editing ? '请输入修改后的方案名称' : '请输入方案名称', async name => {
             const saved = editing
-                ? this.manager.updateSeparatorScheme(editing.id, name, mode, single, multiple)
-                : this.manager.addSeparatorScheme(name, mode, single, multiple);
+                ? await this.manager.updateSeparatorScheme(editing.id, name, mode, single, multiple)
+                : await this.manager.addSeparatorScheme(name, mode, single, multiple);
             if (!saved) return notify('方案保存失败', true);
             this.editing = null;
             this.render();

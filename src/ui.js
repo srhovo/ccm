@@ -1,5 +1,17 @@
 const $ = id => document.getElementById(id);
-const on = (id, type, handler) => $(id).addEventListener(type, handler);
+function reportFailure(error) {
+    const message = storageMessage(error);
+    $('storage-state').textContent = message;
+    $('storage-state').classList.add('danger');
+    notify(message, true);
+}
+function handled(handler) {
+    return event => {
+        try { Promise.resolve(handler(event)).catch(reportFailure); }
+        catch (error) { reportFailure(error); }
+    };
+}
+const on = (id, type, handler) => $(id).addEventListener(type, handled(handler));
 function bind(actions) {
     for (const [id, handler] of Object.entries(actions)) on(id, 'click', handler);
 }
@@ -85,7 +97,7 @@ function confirmAction(message, accept, { value, label = '确定删除' } = {}) 
     yes.onclick = () => {
         const name = input.value;
         closeDialog();
-        if (!editing || name.trim()) accept(name);
+        if (!editing || name.trim()) handled(accept)(name);
     };
     openDialog('confirm-modal', editing ? 'scheme-name' : 'confirm-no-btn');
     if (editing) input.select();
@@ -113,5 +125,28 @@ async function copyText(text) {
             area.remove();
             previous?.focus({ preventScroll: true });
         }
+    }
+}
+
+// Safari may require a clipboard call during the tap itself. Resolve the
+// deferred text only after commit. A failed transaction supplies no receipt.
+function prepareClipboard() {
+    if (!navigator.clipboard?.write || !window.ClipboardItem) return null;
+    let deliver, cancel;
+    const content = new Promise((resolve, reject) => { deliver = resolve; cancel = reject; });
+    content.catch(() => {});
+    try {
+        const task = navigator.clipboard.write([new ClipboardItem({ 'text/plain': content })])
+            .then(() => true, () => false);
+        return {
+            cancel: () => cancel(new Error('未扣款')),
+            async finish(text) {
+                deliver(new Blob([text], { type: 'text/plain' }));
+                return await task || copyText(text);
+            }
+        };
+    } catch {
+        cancel(new Error('当前浏览器不支持延迟复制'));
+        return null;
     }
 }

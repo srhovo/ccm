@@ -190,3 +190,15 @@ nav button { min-height: 42px; background: white; border-color: var(--line); }
 body > footer { display: flex; justify-content: space-between; gap: 12px; padding: 20px 4px calc(22px + env(safe-area-inset-bottom)); color: var(--subtle); font-size: 13px; }
 #storage-state { display: flex; gap: 9px; align-items: center; }
 #storage-state i { width: 7px; height: 7px; border-radius: 50%; background: #59b59a; box-shadow: 0 0 0 4px #dff2ed; }
+#startup { width: min(480px, 92%); margin: 12vh auto; }
+#startup-message { margin-block: 10px; overflow-wrap: anywhere; }
+#startup-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+#more-bosses { width: 100%; margin-top: 8px; }
+#storage-state { overflow-wrap: anywhere; }
+#storage-state.danger { color: var(--red); }
+body > footer > span:last-child { flex: none; }
+#storage-modal .body button { margin-top: 10px; }
+#open-storage { white-space: nowrap; }
+.backup .title { flex-wrap: wrap; gap: 4px; }
+.backup #open-storage { flex: none; }
+body[aria-busy=true] { cursor: progress; }
