@@ -1,0 +1,250 @@
+function supportsPngCopy() {
+    try {
+        return Boolean(navigator.clipboard?.write && window.ClipboardItem &&
+            (!ClipboardItem.supports || ClipboardItem.supports('image/png')));
+    } catch { return false; }
+}
+
+function rememberChoice(key, value) {
+    // Display preferences are optional. They must never affect the ledger.
+    try { localStorage.setItem('ccm.' + key, value); } catch {}
+}
+
+class ReceiptSharing {
+    constructor() {
+        this.placeholder = $('card-content').textContent;
+        this.revision = 0;
+        this.format = supportsPngCopy() && location.protocol === 'https:' ? 'image' : 'text';
+        this.style = 'snow';
+        try {
+            const format = localStorage.getItem('ccm.format');
+            const style = localStorage.getItem('ccm.style');
+            if (['image', 'text'].includes(format)) this.format = format;
+            if (Object.hasOwn(cardThemes, style)) this.style = style;
+        } catch {}
+        this.updateChoices();
+        on('copy-format', 'click', e => {
+            const button = e.target.closest('[data-format]');
+            if (!button) return;
+            this.format = button.dataset.format;
+            rememberChoice('format', this.format);
+            this.updateChoices();
+        });
+        on('picture-style', 'click', e => {
+            const button = e.target.closest('[data-style]');
+            if (!button || button.dataset.style === this.style) return;
+            this.style = button.dataset.style;
+            rememberChoice('style', this.style);
+            this.updateChoices();
+            this.show();
+        });
+        bind({
+            'thumbnail': () => this.show(),
+            'view-picture': () => this.show(),
+            'copy-picture': () => this.copy(),
+            'save-picture': () => this.save(),
+            'share-picture': () => this.share()
+        });
+        on('picture-modal', 'dismiss', () => this.release());
+    }
+
+    updateChoices() {
+        for (const button of $('copy-format').children) {
+            button.setAttribute('aria-pressed', button.dataset.format === this.format);
+        }
+        for (const button of $('picture-style').children) {
+            button.setAttribute('aria-pressed', button.dataset.style === this.style);
+        }
+        const image = this.format === 'image';
+        this.refreshThumbnail();
+        const action = $('copy-and-consume-btn');
+        const imageAction = supportsPngCopy() ? '复制图片并扣款' : '扣款并预览';
+        action.innerHTML = image ? icon('picture') + imageAction : icon('copy') + '复制并扣款';
+    }
+
+    setReceipt(data) {
+        this.receipt = data;
+        this.cache = null;
+        $('view-picture').innerHTML = icon('picture') + (data ? '查看图片' : '图片样式');
+        $('copy-only').disabled = !data;
+        if (!data) {
+            $('card-content').textContent = this.placeholder;
+            $('preview-state').textContent = '充值、更新信息或扣款后生成';
+            $('preview-state').classList.remove('danger');
+        }
+        this.refreshThumbnail();
+    }
+
+    labelOwner(selected) {
+        if (!this.receipt) return;
+        const different = selected !== this.receipt.name;
+        $('preview-state').textContent = (different ? '上次模板，非当前老板 · ' : '最近生成 · ') + this.receipt.name;
+        $('preview-state').classList.toggle('danger', different);
+    }
+
+    showText() {
+        if (this.thumbnailUrl) URL.revokeObjectURL(this.thumbnailUrl);
+        this.thumbnailUrl = null;
+        $('thumbnail').hidden = true;
+        $('thumbnail').replaceChildren();
+        $('card-content').hidden = false;
+    }
+
+    async refreshThumbnail() {
+        this.showText();
+        if (this.format !== 'image' || !this.receipt) return;
+        const task = this.image();
+        try {
+            const blob = await task;
+            if (this.cache?.task !== task || this.format !== 'image' || this.thumbnailUrl) return;
+            const img = new Image();
+            const url = this.thumbnailUrl = URL.createObjectURL(blob);
+            img.alt = formatCard(this.receipt);
+            img.src = url;
+            await img.decode();
+            if (url !== this.thumbnailUrl) return;
+            $('thumbnail').replaceChildren(img);
+            $('card-content').hidden = true;
+            $('thumbnail').hidden = false;
+        } catch {
+            if (this.cache?.task === task) this.showText();
+        }
+    }
+
+    // Keep only the last requested render. Never splice live inputs into a retry.
+    image() {
+        if (this.cache?.style !== this.style) {
+            this.cache = { style: this.style, task: renderPoster(this.receipt, this.style) };
+        }
+        return this.cache.task;
+    }
+
+    release() {
+        this.revision++;
+        if (this.url) URL.revokeObjectURL(this.url);
+        this.url = this.file = this.blob = null;
+        $('picture-body').style.height = '';
+        $('picture-body').replaceChildren();
+    }
+
+    hint(message, error = false) {
+        $('picture-hint').textContent = message;
+        $('picture-hint').classList.toggle('error', error);
+    }
+
+    // The blank style preview has no transaction behind it and cannot be sent.
+    async show(message = '') {
+        // Keep the style buttons in place while the new PNG is decoding.
+        const body = $('picture-body');
+        const previousHeight = body.offsetHeight;
+        this.release();
+        if (previousHeight) body.style.height = previousHeight + 'px';
+        const sample = !this.receipt;
+        $('picture-modal').querySelector('footer').hidden = sample;
+        $('picture-title').innerHTML = icon('picture') + (sample ? '图片样式预览' : '扣卡图片');
+        const revision = this.revision;
+        const copy = $('copy-picture');
+        const preview = new Image();
+        preview.id = 'picture-preview';
+        copy.disabled = $('save-picture').disabled = true;
+        $('share-picture').hidden = true;
+        this.hint('正在生成图片…');
+        openDialog('picture-modal');
+        try {
+            const clubName = $('club-label').textContent;
+            const blob = await (sample ? renderPoster({
+                clubName, simpleClubName: clubName.split('·')[0] || clubName,
+                name: '—', projectText: '', dateStr: '样式预览', timeStr: ''
+            }, this.style) : this.image());
+            if (revision !== this.revision) return;
+            this.url = URL.createObjectURL(blob);
+            preview.src = this.url;
+            await preview.decode();
+            if (revision !== this.revision) return;
+            preview.alt = sample ? '空白扣卡图样' : formatCard(this.receipt);
+            body.replaceChildren(preview);
+            body.style.height = '';
+            if (sample) return this.hint('配色已选。充值、更新信息或扣款后可复制和保存图片。');
+            this.blob = blob;
+            $('save-picture').disabled = false;
+            this.hint(message ? message + '可长按保存，无需再次扣款。' : '可长按图片保存。复制、保存或分享都不会再次扣款。', Boolean(message));
+            try {
+                this.file = new File([blob], 'CCM-' + this.receipt.dateStr + '.png', { type: 'image/png' });
+                $('share-picture').hidden = !(navigator.share && navigator.canShare?.({ files: [this.file] }));
+            } catch { /* Download and long press remain available. */ }
+        } catch (error) {
+            if (revision !== this.revision) return;
+            this.release();
+            this.cache = null;
+            const reason = error instanceof RangeError ? '内容过长，无法完整生成图片。' : '无法生成图片。';
+            if (sample) return this.hint(reason, true);
+            this.hint(message + reason + '可复制完整文字，无需再次扣款。', true);
+        }
+        copy.innerHTML = this.url && supportsPngCopy() ? icon('picture') + '复制图片' : icon('copy') + '复制文字';
+        copy.disabled = false;
+    }
+
+    async copy() {
+        const revision = this.revision;
+        const image = this.url && supportsPngCopy();
+        let ok = false;
+        if (image) {
+            // The preview already has the final bytes. Retry with a concrete
+            // Blob even on browsers that rejected deferred clipboard items.
+            try {
+                await navigator.clipboard.write([new ClipboardItem({ 'image/png': this.blob })]);
+                ok = true;
+            } catch { /* Offer saving the visible image. */ }
+        } else {
+            ok = await copyText(formatCard(this.receipt));
+        }
+        if (revision !== this.revision) return;
+        this.hint(ok ? (image ? '图片已复制，未再次扣款' : '文字已复制，未再次扣款')
+            : (this.url ? '复制失败，请长按保存或下载图片。' : '复制失败，可关闭后手动选择文字。'), !ok);
+    }
+
+    save() {
+        if (!this.url) return;
+        const link = document.createElement('a');
+        link.href = this.url;
+        link.download = this.file?.name || 'CCM.png';
+        $('picture-modal').append(link);
+        link.click();
+        link.remove();
+    }
+
+    async share() {
+        const revision = this.revision;
+        try {
+            await navigator.share({ files: [this.file] });
+        } catch (error) {
+            if (revision === this.revision && error.name !== 'AbortError') this.hint('分享失败，请保存图片后发送。', true);
+        }
+    }
+
+    async afterDebit(clipboard, image, message) {
+        const receipt = this.receipt;
+        if (!image) {
+            const text = formatCard(receipt);
+            const ok = await (clipboard ? clipboard.finish(text) : copyText(text));
+            if (receipt === this.receipt) notify(ok ? '扣款成功并已复制: ' + message : '扣款成功，但复制失败，请手动复制模板', !ok);
+            return;
+        }
+        let ok = false;
+        if (clipboard) {
+            try {
+                ok = await clipboard.finish(await this.image());
+            } catch {
+                clipboard.cancel();
+            }
+        }
+        if (receipt !== this.receipt) return;
+        if (ok) return notify('已扣款，图片已复制 · ' + receipt.name);
+        const hint = clipboard ? '已扣款，图片复制失败。' : '已扣款，当前浏览器未能直接复制图片。';
+        if (dialogs.length) {
+            notify(hint + '请在扣卡模板中查看。', true);
+        } else {
+            await this.show(hint);
+        }
+    }
+}

@@ -265,6 +265,7 @@ class Backup {
             return notify('数据导入失败：' + manager.lastImportError, true);
         }
         closeDialog();
+        this.app.sharing.setReceipt(null);
         this.app.renderClub();
         $('boss-search').value = '';
         this.app.directory.refresh();

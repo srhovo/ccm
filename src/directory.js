@@ -32,6 +32,10 @@ class Directory {
             const name = item.dataset.boss;
             if (e.target.closest('.boss-edit-btn')) return this.edit(name);
             if (e.target.closest('.boss-delete-btn')) return this.confirmDelete(name);
+            if (this.app.orders.pendingSwitch(name)) {
+                return confirmAction('切换到「' + name + '」？当前待处理内容将保留，共同持卡人会按新老板更新。',
+                    () => this.select(name), { label: '确认切换' });
+            }
             this.select(name);
         });
         on('history-modal', 'dismiss', () => {
@@ -107,6 +111,7 @@ class Directory {
         $('current-name').textContent = boss?.name || '未选择老板';
         $('current-holder').textContent = boss?.coHolder || '—';
         this.app.orders.warn();
+        this.app.sharing.labelOwner(boss?.name);
         for (const [id, key] of [['current-balance', 'remaining'], ['current-total', 'totalRecharge']]) {
             $(id).textContent = boss ? '¥ ' + this.manager.formatMoney(boss[key]) : '—';
         }
@@ -128,7 +133,7 @@ class Directory {
     select(name) {
         const boss = this.manager.selectBoss(name);
         if (!boss) return;
-        if (!this.manager.searchBosses($('boss-search').value).includes(name)) $('boss-search').value = '';
+        if ($('boss-search').value && !this.manager.searchBosses($('boss-search').value).includes(name)) $('boss-search').value = '';
         this.refresh();
         $('co-holder').value = boss.coHolder;
         if (this.narrow.matches) {

@@ -92,6 +92,10 @@ class SchemeEditor {
                     <button class="separator-card-delete" aria-label="删除 ${name}">${icon('trash')}</button>`}
             </div>`;
         }).join('');
+        this.disableControls(locked || this.loading);
+    }
+
+    disableControls(locked) {
         const controls = $('separator-settings-modal').querySelectorAll('input, button:not([data-close]):not(#separator-lock-btn)');
         controls.forEach(button => { button.disabled = locked; });
     }
@@ -107,13 +111,21 @@ class SchemeEditor {
                 this.render();
             });
         }
-        if (!await this.manager.applySeparatorScheme(scheme.id)) return notify('方案载入失败', true);
-        if (e.target.closest('.separator-card-edit')) {
-            this.editing = scheme.id;
+        // A delayed configuration commit must not overwrite a new draft or
+        // let the save action target the previously selected scheme.
+        this.loading = true;
+        this.disableControls(true);
+        try {
+            if (!await this.manager.applySeparatorScheme(scheme.id)) return notify('方案载入失败', true);
+            this.editing = e.target.closest('.separator-card-edit') ? scheme.id : null;
+        } finally {
+            this.loading = false;
+            this.render();
+        }
+        if (this.editing === scheme.id && $('separator-settings-modal').open) {
+            this.input(scheme.mode).focus();
             notify(`已载入方案 "${scheme.name}"，修改后点击保存`);
         }
-        this.render();
-        if (this.editing === scheme.id) this.input(scheme.mode).focus();
     }
 
     save() {

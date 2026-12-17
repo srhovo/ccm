@@ -354,6 +354,15 @@ body > footer > span:last-child { flex: none; }
 .backup .title { flex-wrap: wrap; gap: 4px; }
 .backup #open-storage { flex: none; }
 body[aria-busy=true] { cursor: progress; }
+.search-row { gap: 6px; }
+#paste-template { padding-inline: 10px; gap: 4px; }
+.search-row .search { flex: 1; }
+#preview-state.danger { color: var(--red); font-weight: 600; }
+#thumbnail { background: none; padding: 0; width: 100%; flex: 1 1 0; min-height: 0; overflow: hidden; }
+#thumbnail img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.ticket:has(#thumbnail:not([hidden])) { padding: 0 0 14px; background: var(--tint); border-color: var(--line); }
+.ticket:has(#thumbnail:not([hidden])) .perforation { display: none; }
+.ticket:has(#thumbnail:not([hidden])) #preview-state { padding-top: 10px; }
 
 body.modal-open { overflow: hidden; }
 dialog {
@@ -453,6 +462,37 @@ details pre { white-space: pre-wrap; font-size: 13px; line-height: 1.6; }
 }
 #status-bar.error { background: #923d56; }
 dialog #status-bar { position: absolute; top: 10px; max-width: calc(100% - 98px); }
+#apply-order-extract-btn { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+#extract-auto-result:not(:empty) { margin-top: 12px; font-size: 14px; color: var(--secondary); }
+.format-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: auto;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+    color: var(--secondary);
+    font-size: 14px;
+    font-weight: 550;
+}
+.format-row + .action-row { margin-top: 0; padding-top: 0; border: none; }
+.choices { display: flex; gap: 3px; background: var(--tint); padding: 3px; border-radius: 13px; }
+.choices button { flex: 1; min-height: 38px; gap: 5px; padding-inline: 12px; border-radius: 11px; font-size: 13px; }
+.choices [aria-pressed=true] { color: var(--purple); background: white; box-shadow: 0 2px 8px #41316314; border-color: #e2dcf7; }
+.choices .icon { width: 16px; height: 16px; }
+.preview .title { flex-wrap: wrap; gap: 5px; }
+.preview .row { gap: 12px; }
+#picture-modal { width: min(100%, 465px); }
+#picture-style { margin: 10px var(--pad) 0; }
+#picture-style button { padding-inline: 5px; min-height: 40px; }
+#picture-style i { display: inline-block; width: 14px; height: 14px; border-radius: 50%; background: #baaff1; }
+#picture-style [data-style=peach] i { background: #f7b1ba; }
+#picture-style [data-style=mint] i { background: #8ed5c7; }
+#picture-modal .body { padding: 12px var(--pad); }
+#picture-preview { width: 100%; display: block; border-radius: 16px; -webkit-touch-callout: default; }
+#picture-hint { padding: 0 var(--pad) 10px; color: var(--secondary); font-size: 13px; text-align: center; }
+#picture-hint.error { color: var(--red); }
 
 @media (min-width: 761px) and (max-height: 840px) {
     :root { --gap: 16px; --pad: 18px; --control: 44px; }
@@ -570,6 +610,34 @@ dialog #status-bar { position: absolute; top: 10px; max-width: calc(100% - 98px)
     *, *::before, *::after { transition: none !important; animation: none !important; }
     button:active, .button:active { transform: none !important; }
 }
+@media (max-width: 760px) {
+    .choices button { min-height: 42px; }
+    .format-row { padding-top: 10px; }
+    #picture-modal footer button { padding-inline: 10px; }
+}
+@media (max-width: 384px) {
+    .choices button, #picture-modal footer button { padding-inline: 6px; }
+    #picture-modal footer button { gap: 4px; }
+    #picture-modal footer .icon { width: 16px; }
+    #copy-and-consume-btn .icon { display: none; }
+    .preview .row { gap: 6px; }
+}
+@media (max-width: 1050px) {
+    #thumbnail { flex: auto; max-height: 62vh; }
+    #thumbnail img { height: auto; max-height: 62vh; }
+}
+@media (max-width: 368px) {
+    .membership .member-art { width: 30%; top: 33%; }
+    .membership .figures { width: 100%; gap: 14%; }
+}
+@media (max-width: 1100px) {
+    #copy-and-consume-btn { padding-inline: 7px; gap: 4px; }
+}
+@media (max-width: 365px) {
+    .preview .title { gap: 2px; }
+    .preview .title button { font-size: 12px; }
+    .preview .title button .icon { display: none; }
+}
 </style>
 </head>
 <body>
@@ -598,6 +666,8 @@ dialog #status-bar { position: absolute; top: 10px; max-width: calc(100% - 98px)
 <symbol id="i-info" viewBox="0 0 24 24"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM12 11v6m0-10v.2"/></symbol>
 <symbol id="i-paste" viewBox="0 0 24 24"><path d="M9 5H6q-2 0-2 2v12q0 2 2 2h12q2 0 2-2V7q0-2-2-2h-3M9 3h6v4H9Zm0 9h6m-6 4h4"/></symbol>
 <symbol id="i-crown" viewBox="0 0 24 24"><path d="M3 6l5 4 4-7 4 7 5-4-2 11H5ZM6 21h12"/></symbol>
+<symbol id="i-picture" viewBox="0 0 24 24"><path d="M4 3h16q2 0 2 2v14q0 2-2 2H4q-2 0-2-2V5q0-2 2-2ZM2 17l6-6 5 5 4-4 5 5M17 8a2 2 0 1 1-4 0 2 2 0 1 1 4 0Z"/></symbol>
+<symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M5 10H3v11h18V10h-2"/></symbol>
 <symbol id="i-card" viewBox="0 0 24 24"><path d="M4 5h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V7q0-2 2-2ZM2 10h20M6 15h3"/></symbol></svg>
 <section id="startup" class="panel" role="status">
     <h2>正在打开本机账本…</h2>
@@ -630,9 +700,12 @@ dialog #status-bar { position: absolute; top: 10px; max-width: calc(100% - 98px)
             <span class="counter"><span id="boss-count">0</span> 位</span><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg>
         </button></h2>
         <div id="boss-management-content">
-            <label class="search"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
-                <input id="boss-search" type="search" placeholder="姓名、首字母、持卡人或备注" aria-label="搜索姓名、拼音首字母、共同持卡人或备注" autocomplete="off">
-            </label>
+            <div class="row search-row">
+                <label class="search"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+                    <input id="boss-search" type="search" placeholder="搜索或粘贴模板" aria-label="搜索姓名、拼音首字母、共同持卡人或备注" autocomplete="off">
+                </label>
+                <button id="paste-template" class="lavender" aria-label="粘贴模板匹配老板" title="粘贴订单或扣卡模板选老板"><svg class="icon" aria-hidden="true"><use href="#i-paste"/></svg>粘贴</button>
+            </div>
             <div id="boss-stats" class="sr-only" role="status"></div>
             <div id="boss-list"><button id="more-bosses" hidden>加载更多老板</button></div>
             <div id="empty-list">
@@ -754,7 +827,7 @@ dialog #status-bar { position: absolute; top: 10px; max-width: calc(100% - 98px)
             <div class="field">
                 <label for="operation-project">消费项目</label>
                 <div class="row">
-                    <input id="operation-project" placeholder="手动输入或从订单提取">
+                    <input id="operation-project" placeholder="输入项目或粘贴订单">
                     <button class="lavender" id="extract-order-btn" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#i-extract"/></svg>提取订单</button>
                 </div>
                 <div id="multi-project-container" hidden>
@@ -779,6 +852,13 @@ dialog #status-bar { position: absolute; top: 10px; max-width: calc(100% - 98px)
                 <input id="vip-note" placeholder="填写存单备注" aria-describedby="sweet-hint">
                 <p class="hint" id="sweet-hint"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg>提取时备注含“甜蜜”，项目会加上“甜蜜”前缀</p>
             </div>
+            <div class="format-row">
+                <span>扣款后输出</span>
+                <div id="copy-format" class="choices" role="group" aria-label="扣款输出格式">
+                    <button id="format-text" data-format="text" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg>文字</button>
+                    <button id="format-image" data-format="image" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-picture"/></svg>图片</button>
+                </div>
+            </div>
             <div class="action-row">
                 <button class="primary" id="copy-and-consume-btn"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg>复制并扣款</button>
                 <button id="update-info-btn">更新信息</button>
@@ -790,9 +870,13 @@ dialog #status-bar { position: absolute; top: 10px; max-width: calc(100% - 98px)
         <section class="panel preview">
             <div class="title">
                 <h2><span class="badge peach"><svg class="icon" aria-hidden="true"><use href="#i-receipt"/></svg></span>扣卡模板</h2>
-                <button id="copy-only" class="text" title="仅复制当前模板，不会再次扣款" disabled><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg>仅复制</button>
+                <div class="row">
+                    <button id="copy-only" class="text" title="仅复制当前模板，不会再次扣款" disabled><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg>复制文字</button>
+                    <button id="view-picture" class="text" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#i-picture"/></svg>图片样式</button>
+                </div>
             </div>
             <div class="ticket">
+                <button id="thumbnail" aria-haspopup="dialog" aria-label="查看原图、配色和分享选项" hidden></button>
                 <div id="card-content" tabindex="0" aria-label="扣卡模板内容">
 🐾⋆⁺🍥ᨳ 𝑺𝒆𝒆·𝑪𝑳𝑼𝑩 ໒꒱⁺⋆🍥🐾
    🍧尊贵的𝐕𝐈𝐏会员：
@@ -943,7 +1027,7 @@ dialog #status-bar { position: absolute; top: 10px; max-width: calc(100% - 98px)
     </footer>
 </dialog>
 <dialog id="extract-order-modal" aria-labelledby="extract-title">
-    <header><h2 id="extract-title"><svg class="icon" aria-hidden="true"><use href="#i-extract"/></svg>从订单提取信息</h2><button data-close aria-label="关闭" id="close-extract-order-modal"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></header>
+    <header><h2 id="extract-title"><svg class="icon" aria-hidden="true"><use href="#i-extract"/></svg>识别订单与扣卡模板</h2><button data-close aria-label="关闭" id="close-extract-order-modal"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></header>
     <div class="body">
         <div class="title">
             <details><summary>查看订单示例</summary>
@@ -960,13 +1044,29 @@ dialog #status-bar { position: absolute; top: 10px; max-width: calc(100% - 98px)
             </details>
             <button class="lavender" id="paste-order-btn"><svg class="icon" aria-hidden="true"><use href="#i-paste"/></svg>一键粘贴</button>
         </div>
-        <textarea id="extract-order-input" aria-label="订单文本" placeholder="请粘贴订单文本或直接输入…" rows="5" spellcheck="false"></textarea>
-        <p class="hint">需包含陪陪、类型和总价。姓名完全匹配时，应用后会切换到对应老板。</p>
+        <textarea id="extract-order-input" aria-label="订单或扣卡模板" placeholder="粘贴订单、扣卡模板或「老板：姓名」…" rows="5" spellcheck="false"></textarea>
+        <p class="hint">粘贴后自动匹配老板。旧卡只选人，完整订单可添加消费项目。</p>
         <div id="extract-auto-result" aria-live="polite"></div>
     </div>
     <footer>
         <button class="primary" id="apply-order-extract-btn" disabled>应用到消费</button>
         <button data-close id="close-order-extract-btn">关闭</button>
+    </footer>
+</dialog>
+
+<dialog id="picture-modal" aria-labelledby="picture-title">
+    <header><h2 id="picture-title"><svg class="icon" aria-hidden="true"><use href="#i-picture"/></svg>扣卡图片</h2><button data-close aria-label="关闭"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></header>
+    <div id="picture-style" class="choices" role="group" aria-label="图片配色">
+        <button data-style="snow" aria-pressed="true"><i></i>暮雪紫</button>
+        <button data-style="peach" aria-pressed="false"><i></i>蜜桃粉</button>
+        <button data-style="mint" aria-pressed="false"><i></i>薄荷青</button>
+    </div>
+    <div class="body" id="picture-body"></div>
+    <div id="picture-hint" role="status"></div>
+    <footer>
+        <button class="primary" id="copy-picture" disabled><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg>复制图片</button>
+        <button class="lavender" id="share-picture" hidden><svg class="icon" aria-hidden="true"><use href="#i-share"/></svg>分享</button>
+        <button id="save-picture" disabled><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>保存</button>
     </footer>
 </dialog>
 
@@ -2046,27 +2146,284 @@ class BossManager extends CardData {
 }
 
 // receipt.js
-// Every space, emoji, line break and rounding choice in this string is
-// part of the clipboard format. Do not trim or auto-format this template.
-function formatCard({ boss, clubName, mode, amountInput, vipNoteInput, exchangeCoinInput, projectText, now }) {
+// Capture once after commit so a retry cannot pick up a different account or timestamp.
+function makeReceipt({ boss, clubName, mode, amountInput, vipNoteInput, exchangeCoinInput, projectText, now }) {
     const simpleClubName = clubName.split('·')[0] || clubName;
     const dateStr = `${now.getFullYear()}.${(now.getMonth()+1).toString().padStart(2, '0')}.${now.getDate().toString().padStart(2, '0')}`;
     const timeStr = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
+    return Object.freeze({
+        clubName, simpleClubName, dateStr, timeStr, vipNoteInput, exchangeCoinInput, projectText,
+        name: boss.name,
+        coHolder: boss.coHolder,
+        total: boss.totalRecharge.toFixed(0),
+        recharge: amountInput && mode === 'recharge' ? amountInput : '',
+        expense: amountInput && mode !== 'recharge' && projectText ? amountInput : '',
+        balance: boss.remaining.toFixed(0)
+    });
+}
+
+// Every space, emoji, line break and rounding choice in this string is
+// part of the clipboard format. Do not trim or auto-format this template.
+function formatCard({ clubName, simpleClubName, dateStr, timeStr, vipNoteInput, exchangeCoinInput,
+    projectText, name, coHolder, total, recharge, expense, balance }) {
     return `🐾⋆⁺🍥ᨳ ${clubName} ໒꒱⁺⋆🍥🐾
-   🍧尊贵的𝐕𝐈𝐏会员：${boss.name}
-      🍡共同持卡人：${boss.coHolder}
-       👛𝐕𝐈𝐏总充值：${boss.totalRecharge.toFixed(0)}
-        💒本次充值：${amountInput && mode === 'recharge' ? amountInput : ''}
-        🌷本次消费：${amountInput && mode !== 'recharge' && projectText ? amountInput : ''}
+   🍧尊贵的𝐕𝐈𝐏会员：${name}
+      🍡共同持卡人：${coHolder}
+       👛𝐕𝐈𝐏总充值：${total}
+        💒本次充值：${recharge}
+        🌷本次消费：${expense}
         🎀消费项目：${projectText}
-        🎡剩余金额：${boss.remaining.toFixed(0)}
+        🎡剩余金额：${balance}
         🎟️𝐕𝐈𝐏存单：${vipNoteInput}
         💎兑换币：${exchangeCoinInput}
   ━━･❪ ${clubName}专属 ❫ ･━━
-     ☪︎感谢𝐕𝐈𝐏会员：${boss.name}
+     ☪︎感谢𝐕𝐈𝐏会员：${name}
       对 ${simpleClubName} 的支持与厚爱🍧
        ${dateStr}  ${timeStr}
  🍥:;*─═🍧:;*─═🍡:;*─═🍥`;
+}
+
+// scenery.js
+// All scenery is drawn locally. No external images, font requests or customer data in URLs.
+const cardThemes = {
+    snow: { sky: '#c5ccfa', dawn: '#ffdfeb', paper: '#ecebff', tint: '#f2efff',
+        rock: '#bab8e9', ridge: '#8e90c9', pine: '#696fa8', ink: '#423e6e', accent: '#6a4cb5' },
+    peach: { sky: '#fccbd8', dawn: '#ffe9cc', paper: '#ffebe8', tint: '#fff1ed',
+        rock: '#e6b2c2', ridge: '#c5849d', pine: '#99617e', ink: '#683c58', accent: '#a43d66' },
+    mint: { sky: '#a9e3dc', dawn: '#fff1cf', paper: '#def5ef', tint: '#e3f7f1',
+        rock: '#91c8c3', ridge: '#599f9f', pine: '#38767f', ink: '#25505d', accent: '#127267' }
+};
+
+function paintScenery(ctx, theme, horizon, height) {
+    const { sky, dawn, paper, rock, ridge, pine, ink } = theme;
+    function circle(x, y, radius, color) {
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, 2 * Math.PI);
+        ctx.fill();
+    }
+    function path(d, color) {
+        ctx.fillStyle = color;
+        ctx.fill(new Path2D(d));
+    }
+    function flake(x, y, size) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(size, size);
+        ctx.strokeStyle = '#ffffffdd';
+        ctx.lineWidth = 0.11;
+        ctx.lineCap = 'round';
+        for (let i = 0; i < 6; i++) {
+            ctx.rotate(Math.PI / 3);
+            ctx.stroke(new Path2D('M0 0V-1 M-.25 -.78L0 -.55L.25 -.78'));
+        }
+        ctx.restore();
+    }
+    function fir(x, y, scale, color) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(scale, scale);
+        path('M-4 0v-32h8V0Z', pine);
+        for (let i = 0; i < 3; i++) {
+            ctx.save();
+            ctx.translate(0, -12 - 25 * i);
+            ctx.scale(1 - i * .18, 1 - i * .09);
+            path('M0 -64Q18 -24 39 -4Q10 6 -39 -4Q-15 -28 0 -64', color);
+            path('M0 -64Q14 -34 27 -22Q28 -13 14 -20Q3 -11 -6 -21Q-22 -13 -25 -24Q-13 -35 0 -64', '#fffaff');
+            ctx.restore();
+        }
+        ctx.restore();
+    }
+
+    const light = ctx.createLinearGradient(0, 0, 0, horizon + 14);
+    light.addColorStop(0, sky);
+    light.addColorStop(.64, dawn);
+    light.addColorStop(1, paper);
+    ctx.fillStyle = light;
+    ctx.fillRect(0, 0, 1080, height);
+    ctx.save();
+    ctx.translate(0, horizon - 330);
+    circle(871, 139, 93, '#fff5d456');
+    circle(871, 139, 72, '#fff8d883');
+    circle(871, 139, 56, '#fff9db');
+    path('M0 274L112 216L199 280L290 234L411 302L627 159L696 207L757 181L850 236L1021 95L1080 128V360H0Z', rock);
+    path('M522 229L627 159L696 207L657 195L651 213L615 184L586 217L574 208Z M921 178L1021 95L1080 128V166L1043 133L1030 156L1013 129L979 170L966 155Z', '#ffffffbf');
+    path('M0 268Q176 222 354 305Q508 318 660 231T1080 254V363H0Z', ridge);
+    for (let i = 0; i < 31; i++) {
+        const x = 370 + i * 25;
+        fir(x, 309 - 27 * Math.sin(i / 10), .27 + .29 * (Math.sin(i * 75) + 1) / 2, pine);
+    }
+    path('M0 269Q141 258 346 293T753 276Q944 224 1080 268V386H0Z', '#f8f8ff');
+    fir(714, 290, 1.04, pine);
+    fir(649, 305, .77, ridge);
+    fir(1060, 293, 1.6, pine);
+    // A little chalet, lit windows and drifts of snow.
+    path('M781 273V200L857 201L945 207V272Z', pine);
+    path('M753 275V213L818 143L881 210V275Z', ink);
+    path('M818 145H922L985 218H874Z', ridge);
+    path('M923 158V121H945V183Z', ink);
+    path('M917 120Q930 107 951 118L950 126H918Z', '#fff');
+    path('M730 220L805 139Q810 132 820 132H916Q929 132 934 140L991 210Q997 222 978 223H875L815 154L744 226Q731 233 730 220', '#fffaff');
+    path('M776 252V218H807V252ZM826 277V216H852V277ZM898 251V226H923V251Z', '#ffd79a');
+    path('M777 220H804V240H777Z M899 226H921V246H899Z', '#fff6ce');
+    path('M789 217H793V253H789ZM775 233H808V237H775ZM909 224H912V253H909Z', ink);
+    circle(816, 187, 10, '#ffe2b0');
+    fir(973, 317, 1.38, ridge);
+    fir(1024, 326, .8, pine);
+    fir(85, 320, .96, pine);
+    fir(147, 312, .67, ridge);
+    path('M0 292Q140 325 337 303T646 285Q730 257 819 277Q896 251 965 278L1080 313V383H0Z', paper);
+    path('M657 299Q720 259 837 278Q750 274 657 299 M794 279Q966 240 1080 298V330Q955 267 794 279', '#ffffffad');
+    for (let i = 1; i < 77; i++) {
+        circle((i * 477) % 1097, (i * i * 17) % 301, 1.6 + i % 4, '#ffffffab');
+    }
+    flake(716, 79, 26);
+    flake(568, 147, 15);
+    flake(1005, 54, 14);
+    flake(288, 267, 19);
+    ctx.restore();
+    flake(132, height - 133, 30);
+    flake(943, height - 148, 23);
+    flake(1007, height - 84, 11);
+    flake(77, height - 74, 12);
+}
+
+// poster.js
+// Logical width is 1080. Measure and wrap every value before allocating the
+// bitmap. Very long receipts get a smaller bitmap or a full-text fallback.
+function planPoster(ctx, data, theme) {
+    const segmenter = typeof Intl.Segmenter === 'function'
+        ? new Intl.Segmenter('zh', { granularity: 'grapheme' }) : null;
+    const font = (size, weight) => weight + ' ' + size + 'px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif';
+    function wrap(value, width, size, weight) {
+        const lines = [];
+        ctx.font = font(size, weight);
+        for (const paragraph of value.split(/\r\n?|\n/)) {
+            let line = '';
+            for (const item of segmenter ? segmenter.segment(paragraph) : paragraph) {
+                const part = segmenter ? item.segment : item;
+                if (line && ctx.measureText(line + part).width > width) {
+                    lines.push(line);
+                    line = '';
+                }
+                line += part;
+                if (lines.length > 240 || line.length > 2048) throw new RangeError('图片内容过长');
+            }
+            lines.push(line);
+        }
+        return lines;
+    }
+
+    const title = wrap(data.clubName, 585, 66, 700);
+    const horizon = 318 + (title.length - 1) * 84;
+    let y = horizon + 34;
+    const elements = [];
+    function add(lines, x, middle, size, weight, color, align = 'left', leading = 60) {
+        elements.push({ lines, x, middle, font: font(size, weight), color, align, leading });
+    }
+    function row(label, value, { size = 43, weight = 600, color = theme.ink, gap = 24 } = {}) {
+        const leading = Math.ceil(size * 1.4);
+        const lines = wrap(value || '—', 572, size, weight);
+        const middle = y + leading / 2;
+        add([label], 108, middle, 38, 500, '#635e76');
+        add(lines, 970, middle, size, weight, value ? color : '#88849b', 'right', leading);
+        y += leading * lines.length + gap;
+    }
+    add(title, 76, 114, 66, 700, theme.ink, 'left', 84);
+    add([data.dateStr + '   ' + data.timeStr], 80, horizon - 143, 34, 500, theme.ink);
+    row('尊贵的 VIP 会员', data.name, { size: 54, weight: 700, color: theme.accent, gap: 12 });
+    row('共同持卡人', data.coHolder, { size: 40, weight: 500, gap: 27 });
+    const divider = y;
+    y += 28;
+    row('VIP 总充值', data.total);
+    row('本次充值', data.recharge, { color: theme.accent });
+    row('本次消费', data.expense, { color: theme.accent });
+    const projectTop = y;
+    y += 25;
+    add(['消费项目'], 112, y + 23, 37, 600, theme.accent);
+    y += 67;
+    const project = wrap(data.projectText.replace(/^\n/, '') || '—', 843, 41, 500);
+    add(project, 112, y + 19, 41, 500, theme.ink, 'left', 63);
+    y += project.length * 63 + 16;
+    const projectBottom = y;
+    y += 30;
+    row('VIP 存单', data.vipNoteInput, { size: 41, weight: 500 });
+    row('兑换币', data.exchangeCoinInput, { size: 41, weight: 500 });
+    const tear = y + 12;
+    y += 43;
+    row('剩余金额', data.balance, { size: 64, weight: 700, color: theme.accent, gap: 36 });
+    const bottom = y;
+    y += 70;
+    function centered(value, size, weight) {
+        const lines = wrap(value, 725, size, weight);
+        add(lines, 540, y, size, weight, theme.ink, 'center', 54);
+        y += lines.length * 54;
+    }
+    centered(data.clubName + '专属', 36, 700);
+    centered('感谢 VIP 会员：' + data.name, 34, 500);
+    centered('对 ' + data.simpleClubName + ' 的支持与厚爱', 34, 500);
+    return { elements, horizon, divider, projectTop, projectBottom, tear, bottom, height: y + 16 };
+}
+
+function drawPoster(ctx, layout, theme) {
+    const { horizon, divider, projectTop, projectBottom, bottom, tear, height } = layout;
+    paintScenery(ctx, theme, horizon, height);
+    function box(x, y, w, h, radius, color) {
+        ctx.beginPath();
+        ctx.moveTo(x + radius, y);
+        ctx.arcTo(x + w, y, x + w, y + h, radius);
+        ctx.arcTo(x + w, y + h, x, y + h, radius);
+        ctx.arcTo(x, y + h, x, y, radius);
+        ctx.arcTo(x, y, x + w, y, radius);
+        ctx.fillStyle = color;
+        ctx.fill();
+    }
+    box(46, horizon + 10, 988, bottom - horizon, 46, theme.rock + '54');
+    box(46, horizon, 988, bottom - horizon, 46, '#ffffff');
+    box(84, projectTop, 912, projectBottom - projectTop, 28, theme.tint);
+    ctx.fillStyle = '#eae8ef';
+    ctx.fillRect(108, divider, 864, 2);
+    ctx.setLineDash([13, 12]);
+    ctx.strokeStyle = theme.rock;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(92, tear);
+    ctx.lineTo(988, tear);
+    ctx.stroke();
+    for (const x of [46, 1034]) {
+        ctx.fillStyle = theme.paper;
+        ctx.beginPath();
+        ctx.arc(x, tear, 23, 0, 2 * Math.PI);
+        ctx.fill();
+    }
+    ctx.textBaseline = 'middle';
+    for (const { lines, x, middle, font, color, align, leading } of layout.elements) {
+        ctx.font = font;
+        ctx.fillStyle = color;
+        ctx.textAlign = align;
+        lines.forEach((line, i) => ctx.fillText(line, x, middle + i * leading));
+    }
+}
+
+async function renderPoster(data, style) {
+    const theme = cardThemes[style];
+    const canvas = document.createElement('canvas');
+    try {
+        const ctx = canvas.getContext('2d', { alpha: false });
+        if (!ctx) throw new Error('无法创建画布');
+        const layout = planPoster(ctx, data, theme);
+        const scale = Math.min(1, 8192 / layout.height);
+        if (scale < .5) throw new RangeError('图片内容过长');
+        canvas.width = Math.ceil(1080 * scale);
+        canvas.height = Math.ceil(layout.height * scale);
+        ctx.scale(scale, scale);
+        drawPoster(ctx, layout, theme);
+        const png = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+        if (!png?.size) throw new Error('无法生成图片');
+        return png;
+    } finally {
+        canvas.width = canvas.height = 0;
+    }
 }
 
 // ui.js
@@ -2201,25 +2558,283 @@ async function copyText(text) {
 }
 
 // Safari may require a clipboard call during the tap itself. Resolve the
-// deferred text only after commit. A failed transaction supplies no receipt.
-function prepareClipboard() {
-    if (!navigator.clipboard?.write || !window.ClipboardItem) return null;
+// deferred content only after commit. A failed transaction supplies no receipt.
+function prepareClipboard(type = 'text/plain') {
+    try {
+        if (!navigator.clipboard?.write || !window.ClipboardItem) return null;
+    } catch { return null; }
     let deliver, cancel;
     const content = new Promise((resolve, reject) => { deliver = resolve; cancel = reject; });
     content.catch(() => {});
     try {
-        const task = navigator.clipboard.write([new ClipboardItem({ 'text/plain': content })])
+        const task = navigator.clipboard.write([new ClipboardItem({ [type]: content })])
             .then(() => true, () => false);
         return {
             cancel: () => cancel(new Error('未扣款')),
-            async finish(text) {
-                deliver(new Blob([text], { type: 'text/plain' }));
-                return await task || copyText(text);
+            async finish(value) {
+                if (type === 'text/plain') {
+                    deliver(new Blob([value], { type }));
+                    return await task || copyText(value);
+                }
+                deliver(value);
+                return task;
             }
         };
     } catch {
         cancel(new Error('当前浏览器不支持延迟复制'));
         return null;
+    }
+}
+
+// sharing.js
+function supportsPngCopy() {
+    try {
+        return Boolean(navigator.clipboard?.write && window.ClipboardItem &&
+            (!ClipboardItem.supports || ClipboardItem.supports('image/png')));
+    } catch { return false; }
+}
+
+function rememberChoice(key, value) {
+    // Display preferences are optional. They must never affect the ledger.
+    try { localStorage.setItem('ccm.' + key, value); } catch {}
+}
+
+class ReceiptSharing {
+    constructor() {
+        this.placeholder = $('card-content').textContent;
+        this.revision = 0;
+        this.format = supportsPngCopy() && location.protocol === 'https:' ? 'image' : 'text';
+        this.style = 'snow';
+        try {
+            const format = localStorage.getItem('ccm.format');
+            const style = localStorage.getItem('ccm.style');
+            if (['image', 'text'].includes(format)) this.format = format;
+            if (Object.hasOwn(cardThemes, style)) this.style = style;
+        } catch {}
+        this.updateChoices();
+        on('copy-format', 'click', e => {
+            const button = e.target.closest('[data-format]');
+            if (!button) return;
+            this.format = button.dataset.format;
+            rememberChoice('format', this.format);
+            this.updateChoices();
+        });
+        on('picture-style', 'click', e => {
+            const button = e.target.closest('[data-style]');
+            if (!button || button.dataset.style === this.style) return;
+            this.style = button.dataset.style;
+            rememberChoice('style', this.style);
+            this.updateChoices();
+            this.show();
+        });
+        bind({
+            'thumbnail': () => this.show(),
+            'view-picture': () => this.show(),
+            'copy-picture': () => this.copy(),
+            'save-picture': () => this.save(),
+            'share-picture': () => this.share()
+        });
+        on('picture-modal', 'dismiss', () => this.release());
+    }
+
+    updateChoices() {
+        for (const button of $('copy-format').children) {
+            button.setAttribute('aria-pressed', button.dataset.format === this.format);
+        }
+        for (const button of $('picture-style').children) {
+            button.setAttribute('aria-pressed', button.dataset.style === this.style);
+        }
+        const image = this.format === 'image';
+        this.refreshThumbnail();
+        const action = $('copy-and-consume-btn');
+        const imageAction = supportsPngCopy() ? '复制图片并扣款' : '扣款并预览';
+        action.innerHTML = image ? icon('picture') + imageAction : icon('copy') + '复制并扣款';
+    }
+
+    setReceipt(data) {
+        this.receipt = data;
+        this.cache = null;
+        $('view-picture').innerHTML = icon('picture') + (data ? '查看图片' : '图片样式');
+        $('copy-only').disabled = !data;
+        if (!data) {
+            $('card-content').textContent = this.placeholder;
+            $('preview-state').textContent = '充值、更新信息或扣款后生成';
+            $('preview-state').classList.remove('danger');
+        }
+        this.refreshThumbnail();
+    }
+
+    labelOwner(selected) {
+        if (!this.receipt) return;
+        const different = selected !== this.receipt.name;
+        $('preview-state').textContent = (different ? '上次模板，非当前老板 · ' : '最近生成 · ') + this.receipt.name;
+        $('preview-state').classList.toggle('danger', different);
+    }
+
+    showText() {
+        if (this.thumbnailUrl) URL.revokeObjectURL(this.thumbnailUrl);
+        this.thumbnailUrl = null;
+        $('thumbnail').hidden = true;
+        $('thumbnail').replaceChildren();
+        $('card-content').hidden = false;
+    }
+
+    async refreshThumbnail() {
+        this.showText();
+        if (this.format !== 'image' || !this.receipt) return;
+        const task = this.image();
+        try {
+            const blob = await task;
+            if (this.cache?.task !== task || this.format !== 'image' || this.thumbnailUrl) return;
+            const img = new Image();
+            const url = this.thumbnailUrl = URL.createObjectURL(blob);
+            img.alt = formatCard(this.receipt);
+            img.src = url;
+            await img.decode();
+            if (url !== this.thumbnailUrl) return;
+            $('thumbnail').replaceChildren(img);
+            $('card-content').hidden = true;
+            $('thumbnail').hidden = false;
+        } catch {
+            if (this.cache?.task === task) this.showText();
+        }
+    }
+
+    // Keep only the last requested render. Never splice live inputs into a retry.
+    image() {
+        if (this.cache?.style !== this.style) {
+            this.cache = { style: this.style, task: renderPoster(this.receipt, this.style) };
+        }
+        return this.cache.task;
+    }
+
+    release() {
+        this.revision++;
+        if (this.url) URL.revokeObjectURL(this.url);
+        this.url = this.file = this.blob = null;
+        $('picture-body').style.height = '';
+        $('picture-body').replaceChildren();
+    }
+
+    hint(message, error = false) {
+        $('picture-hint').textContent = message;
+        $('picture-hint').classList.toggle('error', error);
+    }
+
+    // The blank style preview has no transaction behind it and cannot be sent.
+    async show(message = '') {
+        // Keep the style buttons in place while the new PNG is decoding.
+        const body = $('picture-body');
+        const previousHeight = body.offsetHeight;
+        this.release();
+        if (previousHeight) body.style.height = previousHeight + 'px';
+        const sample = !this.receipt;
+        $('picture-modal').querySelector('footer').hidden = sample;
+        $('picture-title').innerHTML = icon('picture') + (sample ? '图片样式预览' : '扣卡图片');
+        const revision = this.revision;
+        const copy = $('copy-picture');
+        const preview = new Image();
+        preview.id = 'picture-preview';
+        copy.disabled = $('save-picture').disabled = true;
+        $('share-picture').hidden = true;
+        this.hint('正在生成图片…');
+        openDialog('picture-modal');
+        try {
+            const clubName = $('club-label').textContent;
+            const blob = await (sample ? renderPoster({
+                clubName, simpleClubName: clubName.split('·')[0] || clubName,
+                name: '—', projectText: '', dateStr: '样式预览', timeStr: ''
+            }, this.style) : this.image());
+            if (revision !== this.revision) return;
+            this.url = URL.createObjectURL(blob);
+            preview.src = this.url;
+            await preview.decode();
+            if (revision !== this.revision) return;
+            preview.alt = sample ? '空白扣卡图样' : formatCard(this.receipt);
+            body.replaceChildren(preview);
+            body.style.height = '';
+            if (sample) return this.hint('配色已选。充值、更新信息或扣款后可复制和保存图片。');
+            this.blob = blob;
+            $('save-picture').disabled = false;
+            this.hint(message ? message + '可长按保存，无需再次扣款。' : '可长按图片保存。复制、保存或分享都不会再次扣款。', Boolean(message));
+            try {
+                this.file = new File([blob], 'CCM-' + this.receipt.dateStr + '.png', { type: 'image/png' });
+                $('share-picture').hidden = !(navigator.share && navigator.canShare?.({ files: [this.file] }));
+            } catch { /* Download and long press remain available. */ }
+        } catch (error) {
+            if (revision !== this.revision) return;
+            this.release();
+            this.cache = null;
+            const reason = error instanceof RangeError ? '内容过长，无法完整生成图片。' : '无法生成图片。';
+            if (sample) return this.hint(reason, true);
+            this.hint(message + reason + '可复制完整文字，无需再次扣款。', true);
+        }
+        copy.innerHTML = this.url && supportsPngCopy() ? icon('picture') + '复制图片' : icon('copy') + '复制文字';
+        copy.disabled = false;
+    }
+
+    async copy() {
+        const revision = this.revision;
+        const image = this.url && supportsPngCopy();
+        let ok = false;
+        if (image) {
+            // The preview already has the final bytes. Retry with a concrete
+            // Blob even on browsers that rejected deferred clipboard items.
+            try {
+                await navigator.clipboard.write([new ClipboardItem({ 'image/png': this.blob })]);
+                ok = true;
+            } catch { /* Offer saving the visible image. */ }
+        } else {
+            ok = await copyText(formatCard(this.receipt));
+        }
+        if (revision !== this.revision) return;
+        this.hint(ok ? (image ? '图片已复制，未再次扣款' : '文字已复制，未再次扣款')
+            : (this.url ? '复制失败，请长按保存或下载图片。' : '复制失败，可关闭后手动选择文字。'), !ok);
+    }
+
+    save() {
+        if (!this.url) return;
+        const link = document.createElement('a');
+        link.href = this.url;
+        link.download = this.file?.name || 'CCM.png';
+        $('picture-modal').append(link);
+        link.click();
+        link.remove();
+    }
+
+    async share() {
+        const revision = this.revision;
+        try {
+            await navigator.share({ files: [this.file] });
+        } catch (error) {
+            if (revision === this.revision && error.name !== 'AbortError') this.hint('分享失败，请保存图片后发送。', true);
+        }
+    }
+
+    async afterDebit(clipboard, image, message) {
+        const receipt = this.receipt;
+        if (!image) {
+            const text = formatCard(receipt);
+            const ok = await (clipboard ? clipboard.finish(text) : copyText(text));
+            if (receipt === this.receipt) notify(ok ? '扣款成功并已复制: ' + message : '扣款成功，但复制失败，请手动复制模板', !ok);
+            return;
+        }
+        let ok = false;
+        if (clipboard) {
+            try {
+                ok = await clipboard.finish(await this.image());
+            } catch {
+                clipboard.cancel();
+            }
+        }
+        if (receipt !== this.receipt) return;
+        if (ok) return notify('已扣款，图片已复制 · ' + receipt.name);
+        const hint = clipboard ? '已扣款，图片复制失败。' : '已扣款，当前浏览器未能直接复制图片。';
+        if (dialogs.length) {
+            notify(hint + '请在扣卡模板中查看。', true);
+        } else {
+            await this.show(hint);
+        }
     }
 }
 
@@ -2258,6 +2873,10 @@ class Directory {
             const name = item.dataset.boss;
             if (e.target.closest('.boss-edit-btn')) return this.edit(name);
             if (e.target.closest('.boss-delete-btn')) return this.confirmDelete(name);
+            if (this.app.orders.pendingSwitch(name)) {
+                return confirmAction('切换到「' + name + '」？当前待处理内容将保留，共同持卡人会按新老板更新。',
+                    () => this.select(name), { label: '确认切换' });
+            }
             this.select(name);
         });
         on('history-modal', 'dismiss', () => {
@@ -2333,6 +2952,7 @@ class Directory {
         $('current-name').textContent = boss?.name || '未选择老板';
         $('current-holder').textContent = boss?.coHolder || '—';
         this.app.orders.warn();
+        this.app.sharing.labelOwner(boss?.name);
         for (const [id, key] of [['current-balance', 'remaining'], ['current-total', 'totalRecharge']]) {
             $(id).textContent = boss ? '¥ ' + this.manager.formatMoney(boss[key]) : '—';
         }
@@ -2354,7 +2974,7 @@ class Directory {
     select(name) {
         const boss = this.manager.selectBoss(name);
         if (!boss) return;
-        if (!this.manager.searchBosses($('boss-search').value).includes(name)) $('boss-search').value = '';
+        if ($('boss-search').value && !this.manager.searchBosses($('boss-search').value).includes(name)) $('boss-search').value = '';
         this.refresh();
         $('co-holder').value = boss.coHolder;
         if (this.narrow.matches) {
@@ -2557,6 +3177,10 @@ class SchemeEditor {
                     <button class="separator-card-delete" aria-label="删除 ${name}">${icon('trash')}</button>`}
             </div>`;
         }).join('');
+        this.disableControls(locked || this.loading);
+    }
+
+    disableControls(locked) {
         const controls = $('separator-settings-modal').querySelectorAll('input, button:not([data-close]):not(#separator-lock-btn)');
         controls.forEach(button => { button.disabled = locked; });
     }
@@ -2572,13 +3196,21 @@ class SchemeEditor {
                 this.render();
             });
         }
-        if (!await this.manager.applySeparatorScheme(scheme.id)) return notify('方案载入失败', true);
-        if (e.target.closest('.separator-card-edit')) {
-            this.editing = scheme.id;
+        // A delayed configuration commit must not overwrite a new draft or
+        // let the save action target the previously selected scheme.
+        this.loading = true;
+        this.disableControls(true);
+        try {
+            if (!await this.manager.applySeparatorScheme(scheme.id)) return notify('方案载入失败', true);
+            this.editing = e.target.closest('.separator-card-edit') ? scheme.id : null;
+        } finally {
+            this.loading = false;
+            this.render();
+        }
+        if (this.editing === scheme.id && $('separator-settings-modal').open) {
+            this.input(scheme.mode).focus();
             notify(`已载入方案 "${scheme.name}"，修改后点击保存`);
         }
-        this.render();
-        if (this.editing === scheme.id) this.input(scheme.mode).focus();
     }
 
     save() {
@@ -2600,6 +3232,46 @@ class SchemeEditor {
     }
 }
 
+// matching.js
+// Read only explicit owner fields. Keep the raw value for exact lookup, including
+// stylised letters, internal spaces, emoji joiners and literal @ in stored names.
+function templateIdentity(text) {
+    const names = new Set();
+    let card = false;
+    let prices = 0;
+    for (const line of text.split(/\r\n?|\n/)) {
+        const colon = line.search(/[:：]/);
+        if (colon < 0) continue;
+        const key = line.slice(0, colon).normalize('NFKC')
+            .replace(/[\s\u200B\uFEFF]/gu, '').replace(/^[^\p{L}\p{N}]+/u, '').replace(/[】\]]$/, '');
+        const member = /^(?:尊贵的|感谢)?VIP会员(?:姓名|昵称)?$/i.test(key);
+        if (key === '总价') prices++;
+        if (member || /^(?:VIP总充值|剩余金额|本次消费|本次充值)$/i.test(key)) card = true;
+        if (!member && !/^老板(?:姓名|昵称|名)?$/.test(key)) continue;
+        const name = line.slice(colon + 1).trim();
+        if (name) names.add(name);
+    }
+    return { name: names.values().next().value || '', card, conflict: names.size > 1 || prices > 1 };
+}
+
+function matchOwner(identity, manager) {
+    const { name, conflict } = identity;
+    if (conflict) return { error: '识别到不同的老板姓名或多笔订单，请一次粘贴一份模板。' };
+    if (!name) return {};
+    if (manager.findBossByName(name)) return { owner: name };
+    const normalize = value => value.normalize('NFKC').replace(/[\u200B\uFEFF]/g, '')
+        .replace(/^@\s*/, '').trim().replace(/\s+/g, ' ');
+    const key = normalize(name);
+    if (!key) return {};
+    let owner;
+    for (const candidate of Object.keys(manager.bosses)) {
+        if (normalize(candidate) !== key) continue;
+        if (owner) return { error: '多个老板的名字写法相近，请按老板库中的完整姓名修改后再试。' };
+        owner = candidate;
+    }
+    return { owner };
+}
+
 // orders.js
 class Orders {
     constructor(app) {
@@ -2607,11 +3279,10 @@ class Orders {
         this.manager = app.manager;
         this.pasteVersion = 0;
         bind({
-            'extract-order-btn': () => {
-                $('extract-order-input').value = '';
-                $('extract-order-modal').querySelector('details').open = false;
-                this.preview();
-                openDialog('extract-order-modal', 'extract-order-input');
+            'extract-order-btn': () => this.open(),
+            'paste-template': () => {
+                this.open('', false);
+                return this.paste(true);
             },
             'paste-order-btn': () => this.paste(),
             'apply-order-extract-btn': () => this.apply(),
@@ -2620,7 +3291,20 @@ class Orders {
                 notify('已清空所有消费项目');
             }
         });
-        on('extract-order-input', 'input', () => this.preview());
+        for (const id of ['boss-search', 'operation-project']) {
+            on(id, 'paste', e => {
+                const text = e.clipboardData?.getData('text/plain');
+                if (!text) return;
+                const identity = templateIdentity(text);
+                if (!identity.name && !identity.card && !this.manager.extractOrderInfo(text).isValid) return;
+                e.preventDefault();
+                this.open(text, false);
+            });
+        }
+        on('extract-order-input', 'input', e => {
+            // Never switch on a partially typed name or an unfinished IME composition.
+            this.preview(!e.isComposing && (e.inputType === 'insertFromPaste' || e.data?.length > 1));
+        });
         on('extract-order-modal', 'dismiss', () => {
             this.pasteVersion++;
             this.result = null;
@@ -2631,39 +3315,94 @@ class Orders {
             const btn = e.target.closest('.multi-project-remove-btn');
             if (!btn) return;
             const projects = this.manager.removeProjectFromCurrent(Number(btn.dataset.index));
+            if (!projects.length) $('operation-project').value = '';
             this.render(true);
-            notify(`已删除消费项目，剩余 ${projects.length} 个项目`);
+            notify('已删除消费项目，剩余 ' + projects.length + ' 个项目');
         });
     }
 
-    async paste() {
+    open(text = '', focus = true) {
+        $('extract-order-input').value = text;
+        $('extract-order-modal').querySelector('details').open = false;
+        openDialog('extract-order-modal', focus ? 'extract-order-input' : 'paste-order-btn');
+        this.preview(Boolean(text), true);
+    }
+
+    async paste(quick = false) {
         const version = ++this.pasteVersion;
+        let text;
         try {
-            const text = await navigator.clipboard.readText();
-            if (version !== this.pasteVersion) return;
-            $('extract-order-input').value = text;
-            this.preview();
-            notify('已从剪贴板粘贴内容');
+            text = await navigator.clipboard.readText();
         } catch {
             if (version !== this.pasteVersion) return;
             notify('无法读取剪贴板，请手动粘贴', true);
-            $('extract-order-input').focus();
+            return $('extract-order-input').focus();
         }
+        if (version !== this.pasteVersion) return;
+        $('extract-order-input').value = text;
+        this.preview(true, quick);
+        if (!text.trim()) notify('剪贴板里没有文字，请粘贴文字模板', true);
     }
 
-    preview() {
+    pendingSwitch(owner) {
+        const current = this.manager.currentBoss;
+        if (!owner || !current || current === owner) return false;
+        const last = this.app.sharing.receipt;
+        const coin = $('exchange-coin').value;
+        const differentCoin = coin && (last?.name !== owner || last.exchangeCoinInput !== coin);
+        return Boolean(this.manager.currentProjects.length || differentCoin || $('operation-amount').value ||
+            $('operation-project').value || $('vip-note').value ||
+            $('co-holder').value !== this.manager.bosses[current].coHolder);
+    }
+
+    preview(auto = false, quick = false) {
         this.pasteVersion++;
         const text = $('extract-order-input').value.trim();
         const output = $('extract-auto-result');
-        const result = this.manager.extractOrderInfo(text);
-        this.result = result.isValid ? result : null;
-        $('apply-order-extract-btn').disabled = !this.result;
+        const button = $('apply-order-extract-btn');
+        const identity = templateIdentity(text);
+        const { owner, error } = matchOwner(identity, this.manager);
+        const order = this.manager.extractOrderInfo(text);
+        // An old receipt can contain freeform project and note text that
+        // looks like a second order. Never import money from a receipt.
+        const valid = !identity.card && order.isValid;
+        this.result = error || (!valid && !owner) ? null : { owner, order: valid ? order : null };
+        button.disabled = !this.result;
+        button.textContent = '应用到消费';
         output.hidden = !text;
-        output.innerHTML = !text ? '' : result.isValid ? this.renderExtractResult(result) : this.renderExtractError(result);
-    }
-
-    getExtractBossMatch(name) {
-        return name && this.manager.findBossByName(name.trim());
+        output.replaceChildren();
+        if (!text) return;
+        if (error) {
+            output.textContent = error;
+            return;
+        }
+        if (auto && owner && !this.pendingSwitch(owner) && owner !== this.manager.currentBoss) {
+            this.app.selectBoss(owner);
+        }
+        const selected = owner && owner === this.manager.currentBoss;
+        if (valid) {
+            order.bossName = identity.name;
+            output.innerHTML = this.renderExtractResult(order, owner);
+            if (!owner && this.manager.currentBoss) button.textContent = '应用给 ' + this.manager.currentBoss;
+        } else if (identity.name || identity.card) {
+            if (quick && selected && identity.card) return this.apply();
+            button.textContent = selected ? '完成' : '仅选择老板';
+            const details = document.createElement('div');
+            details.className = 'extract-result-card';
+            const status = selected ? '已选择老板' : '老板已匹配';
+            const hint = identity.card ? '只识别姓名，原卡的金额和项目不会带入。' : '仅选老板，添加消费项目还需陪陪、类型和总价。';
+            details.textContent = owner ? status + '「' + owner + '」。' + hint
+                : (identity.name ? '未匹配到「' + identity.name + '」' : '未识别到会员姓名') + '，请核对老板库。';
+            output.append(details);
+        } else {
+            output.innerHTML = this.renderExtractError(order);
+        }
+        if (this.pendingSwitch(owner)) {
+            const warning = document.createElement('div');
+            warning.className = 'warning';
+            warning.textContent = '当前「' + this.manager.currentBoss + '」有未处理内容，尚未切换老板。';
+            output.prepend(warning);
+        }
     }
 
     buildExtractProjectPreview(result) {
@@ -2673,20 +3412,19 @@ class Orders {
         return `${separator}${result.peiwanNames.join(' ')}${sweetPart}${result.duration || ''}${result.projectType} ${result.amount}`;
     }
 
-    renderExtractResult(result) {
+    renderExtractResult(result, bossMatch) {
         const bossName = result.bossName || '';
-        const bossMatch = this.getExtractBossMatch(bossName);
         const warnings = [];
         const current = this.manager.currentBoss;
-        if (this.manager.currentProjects.length && bossMatch && current && bossName !== current) {
-            warnings.push(`当前还有“${escapeHTML(current)}”的待扣项目。切换后，全部项目会一起从“${escapeHTML(bossName)}”扣款。`);
+        if (this.manager.currentProjects.length && bossMatch && current && bossMatch !== current) {
+            warnings.push(`当前还有“${escapeHTML(current)}”的待扣项目。切换后，全部项目会一起从“${escapeHTML(bossMatch)}”扣款。`);
         }
         if (bossName && !bossMatch) warnings.push(`订单老板“${escapeHTML(bossName)}”未在老板库中精确匹配，应用后不会自动切换老板。`);
         if (!bossName) warnings.push('订单未提取到老板名，应用后请手动确认当前老板。');
         if (result.note && result.note.includes('甜蜜')) warnings.push('已识别甜蜜模式，消费项目会自动追加“甜蜜”。');
         const fields = [
             ['派单', result.paiDan || '未提取'],
-            ['老板', bossName ? `${bossName}${bossMatch ? '（已匹配）' : '（未匹配）'}` : '未提取'],
+            ['老板', bossName ? `${bossMatch || bossName}${bossMatch ? (current === bossMatch ? '（已选中）' : '（已匹配）') : '（未匹配）'}` : '未提取'],
             ['陪陪', result.peiwanNames.join('、')],
             ['类型', result.projectType],
             ['时长', result.duration || '未提取'],
@@ -2739,20 +3477,30 @@ class Orders {
     }
 
     apply() {
-        const result = this.result;
-        if (!result) return;
+        if (!this.result) return;
+        const { owner, order } = this.result;
+        const current = this.manager.currentBoss;
+        const manual = !this.manager.currentProjects.length && ($('operation-amount').value || $('operation-project').value);
+        const warnings = [];
+        if (this.pendingSwitch(owner)) {
+            warnings.push('从「' + current + '」切换到「' + owner + '」？待处理内容会保留，共同持卡人将按新老板更新。');
+        }
+        if (manual && order) warnings.push('将用这份订单替换手填的金额和项目。');
+        if (warnings.length) {
+            return confirmAction(warnings.join(' '), () => this.finish(owner, order), { label: '确认应用' });
+        }
+        this.finish(owner, order);
+    }
+
+    finish(owner, result) {
+        if (owner && owner !== this.manager.currentBoss) this.app.selectBoss(owner);
+        if (!result) {
+            closeDialog();
+            return notify('已选择老板「' + owner + '」，未改动账本');
+        }
         const note = $('vip-note').value || result.note;
         const hasExistingProjects = this.manager.currentProjects.length > 0;
-        let bossStatus = '';
-        if (result.bossName) {
-            const bossMatch = this.getExtractBossMatch(result.bossName);
-            if (bossMatch) {
-                this.app.selectBoss(result.bossName);
-                bossStatus = `，已自动选择老板：${result.bossName}`;
-            } else {
-                bossStatus = '，老板未匹配，请手动确认';
-            }
-        }
+        const bossStatus = owner ? '，老板：' + owner : '，请核对扣款对象';
         const projectData = {
             peiwanNames: result.peiwanNames,
             projectType: result.projectType,
@@ -3078,6 +3826,7 @@ class Backup {
             return notify('数据导入失败：' + manager.lastImportError, true);
         }
         closeDialog();
+        this.app.sharing.setReceipt(null);
         this.app.renderClub();
         $('boss-search').value = '';
         this.app.directory.refresh();
@@ -3110,6 +3859,7 @@ class ClubCardApp {
         }
         this.directory = new Directory(this);
         this.orders = new Orders(this);
+        this.sharing = new ReceiptSharing();
         this.schemes = new SchemeEditor(m, () => this.orders.render());
         this.backup = new Backup(this);
         this.renderClub();
@@ -3199,7 +3949,7 @@ class ClubCardApp {
         };
         // Keep the exact receipt inputs stable until commit, including while
         // an import is preparing its recovery copy. Do not queue double taps.
-        for (const name of ['click', 'submit', 'beforeinput', 'keydown', 'cancel', 'drop']) {
+        for (const name of ['click', 'submit', 'beforeinput', 'keydown', 'cancel', 'paste', 'drop']) {
             document.addEventListener(name, e => {
                 if (!frozen) return;
                 e.preventDefault();
@@ -3226,6 +3976,7 @@ class ClubCardApp {
             'copy-and-consume-btn': () => this.copyAndConsume(),
             'copy-only': async () => {
                 const copied = await this.copyCardToClipboard();
+                if (!copied) this.sharing.showText();
                 notify(copied ? '模板已复制，未扣款' : '复制失败，请手动复制模板', !copied);
             },
             'recharge-btn': () => this.recharge(),
@@ -3292,7 +4043,9 @@ class ClubCardApp {
             project: $('operation-project').value,
             note: $('vip-note').value
         });
-        const clipboard = this.manager.busy ? prepareClipboard() : null;
+        const image = this.sharing.format === 'image';
+        const clipboard = this.manager.busy && (!image || supportsPngCopy())
+            ? prepareClipboard(image ? 'image/png' : 'text/plain') : null;
         let result;
         try {
             result = await debit;
@@ -3305,12 +4058,11 @@ class ClubCardApp {
             return notify(result.message, true);
         }
         this.generateCard();
-        const pending = clipboard ? clipboard.finish($('card-content').textContent) : this.copyCardToClipboard();
+        const pending = this.sharing.afterDebit(clipboard, image, result.message);
         $('vip-note').value = '';
         this.orders.clear();
         this.directory.refresh();
-        const copied = await pending;
-        notify(copied ? `扣款成功并已复制: ${result.message}` : '扣款成功，但复制失败，请手动复制模板', !copied);
+        await pending;
     }
 
     generateCard(mode = '') {
@@ -3324,14 +4076,15 @@ class ClubCardApp {
                 : (manual ? '\n' + manual : '');
         }
         const receipt = $('card-content');
-        receipt.textContent = formatCard({
+        const data = makeReceipt({
             boss: bosses[currentBoss], clubName: config.clubName, mode,
             amountInput: $('operation-amount').value, vipNoteInput: $('vip-note').value,
             exchangeCoinInput: $('exchange-coin').value, projectText, now: new Date()
         });
+        receipt.textContent = formatCard(data);
+        this.sharing.setReceipt(data);
         receipt.scrollTop = 0;
-        $('preview-state').textContent = '最近生成 · ' + currentBoss;
-        $('copy-only').disabled = false;
+        this.sharing.labelOwner(currentBoss);
         if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
             receipt.animate?.([{ opacity: 0.5, transform: 'translateY(3px)' }, { opacity: 1, transform: 'none' }], 190);
         }

@@ -42,9 +42,12 @@
             <span class="counter"><span id="boss-count">0</span> 位</span>[icon:down]
         </button></h2>
         <div id="boss-management-content">
-            <label class="search">[icon:search]
-                <input id="boss-search" type="search" placeholder="姓名、首字母、持卡人或备注" aria-label="搜索姓名、拼音首字母、共同持卡人或备注" autocomplete="off">
-            </label>
+            <div class="row search-row">
+                <label class="search">[icon:search]
+                    <input id="boss-search" type="search" placeholder="搜索或粘贴模板" aria-label="搜索姓名、拼音首字母、共同持卡人或备注" autocomplete="off">
+                </label>
+                <button id="paste-template" class="lavender" aria-label="粘贴模板匹配老板" title="粘贴订单或扣卡模板选老板">[icon:paste]粘贴</button>
+            </div>
             <div id="boss-stats" class="sr-only" role="status"></div>
             <div id="boss-list"><button id="more-bosses" hidden>加载更多老板</button></div>
             <div id="empty-list">
@@ -88,7 +91,7 @@
             <div class="field">
                 <label for="operation-project">消费项目</label>
                 <div class="row">
-                    <input id="operation-project" placeholder="手动输入或从订单提取">
+                    <input id="operation-project" placeholder="输入项目或粘贴订单">
                     <button class="lavender" id="extract-order-btn" aria-haspopup="dialog">[icon:extract]提取订单</button>
                 </div>
                 <div id="multi-project-container" hidden>
@@ -113,6 +116,13 @@
                 <input id="vip-note" placeholder="填写存单备注" aria-describedby="sweet-hint">
                 <p class="hint" id="sweet-hint">[icon:info]提取时备注含“甜蜜”，项目会加上“甜蜜”前缀</p>
             </div>
+            <div class="format-row">
+                <span>扣款后输出</span>
+                <div id="copy-format" class="choices" role="group" aria-label="扣款输出格式">
+                    <button id="format-text" data-format="text" aria-pressed="true">[icon:copy]文字</button>
+                    <button id="format-image" data-format="image" aria-pressed="false">[icon:picture]图片</button>
+                </div>
+            </div>
             <div class="action-row">
                 <button class="primary" id="copy-and-consume-btn">[icon:copy]复制并扣款</button>
                 <button id="update-info-btn">更新信息</button>
@@ -124,9 +134,13 @@
         <section class="panel preview">
             <div class="title">
                 <h2><span class="badge peach">[icon:receipt]</span>扣卡模板</h2>
-                <button id="copy-only" class="text" title="仅复制当前模板，不会再次扣款" disabled>[icon:copy]仅复制</button>
+                <div class="row">
+                    <button id="copy-only" class="text" title="仅复制当前模板，不会再次扣款" disabled>[icon:copy]复制文字</button>
+                    <button id="view-picture" class="text" aria-haspopup="dialog">[icon:picture]图片样式</button>
+                </div>
             </div>
             <div class="ticket">
+                <button id="thumbnail" aria-haspopup="dialog" aria-label="查看原图、配色和分享选项" hidden></button>
                 <div id="card-content" tabindex="0" aria-label="扣卡模板内容">
 🐾⋆⁺🍥ᨳ 𝑺𝒆𝒆·𝑪𝑳𝑼𝑩 ໒꒱⁺⋆🍥🐾
    🍧尊贵的𝐕𝐈𝐏会员：

@@ -111,7 +111,7 @@
     </footer>
 </dialog>
 <dialog id="extract-order-modal" aria-labelledby="extract-title">
-    <header><h2 id="extract-title">[icon:extract]从订单提取信息</h2><button data-close aria-label="关闭" id="close-extract-order-modal">[icon:close]</button></header>
+    <header><h2 id="extract-title">[icon:extract]识别订单与扣卡模板</h2><button data-close aria-label="关闭" id="close-extract-order-modal">[icon:close]</button></header>
     <div class="body">
         <div class="title">
             <details><summary>查看订单示例</summary>
@@ -128,13 +128,29 @@
             </details>
             <button class="lavender" id="paste-order-btn">[icon:paste]一键粘贴</button>
         </div>
-        <textarea id="extract-order-input" aria-label="订单文本" placeholder="请粘贴订单文本或直接输入…" rows="5" spellcheck="false"></textarea>
-        <p class="hint">需包含陪陪、类型和总价。姓名完全匹配时，应用后会切换到对应老板。</p>
+        <textarea id="extract-order-input" aria-label="订单或扣卡模板" placeholder="粘贴订单、扣卡模板或「老板：姓名」…" rows="5" spellcheck="false"></textarea>
+        <p class="hint">粘贴后自动匹配老板。旧卡只选人，完整订单可添加消费项目。</p>
         <div id="extract-auto-result" aria-live="polite"></div>
     </div>
     <footer>
         <button class="primary" id="apply-order-extract-btn" disabled>应用到消费</button>
         <button data-close id="close-order-extract-btn">关闭</button>
+    </footer>
+</dialog>
+
+<dialog id="picture-modal" aria-labelledby="picture-title">
+    <header><h2 id="picture-title">[icon:picture]扣卡图片</h2><button data-close aria-label="关闭">[icon:close]</button></header>
+    <div id="picture-style" class="choices" role="group" aria-label="图片配色">
+        <button data-style="snow" aria-pressed="true"><i></i>暮雪紫</button>
+        <button data-style="peach" aria-pressed="false"><i></i>蜜桃粉</button>
+        <button data-style="mint" aria-pressed="false"><i></i>薄荷青</button>
+    </div>
+    <div class="body" id="picture-body"></div>
+    <div id="picture-hint" role="status"></div>
+    <footer>
+        <button class="primary" id="copy-picture" disabled>[icon:copy]复制图片</button>
+        <button class="lavender" id="share-picture" hidden>[icon:share]分享</button>
+        <button id="save-picture" disabled>[icon:download]保存</button>
     </footer>
 </dialog>
 

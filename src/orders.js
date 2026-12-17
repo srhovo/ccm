@@ -4,11 +4,10 @@ class Orders {
         this.manager = app.manager;
         this.pasteVersion = 0;
         bind({
-            'extract-order-btn': () => {
-                $('extract-order-input').value = '';
-                $('extract-order-modal').querySelector('details').open = false;
-                this.preview();
-                openDialog('extract-order-modal', 'extract-order-input');
+            'extract-order-btn': () => this.open(),
+            'paste-template': () => {
+                this.open('', false);
+                return this.paste(true);
             },
             'paste-order-btn': () => this.paste(),
             'apply-order-extract-btn': () => this.apply(),
@@ -17,7 +16,20 @@ class Orders {
                 notify('已清空所有消费项目');
             }
         });
-        on('extract-order-input', 'input', () => this.preview());
+        for (const id of ['boss-search', 'operation-project']) {
+            on(id, 'paste', e => {
+                const text = e.clipboardData?.getData('text/plain');
+                if (!text) return;
+                const identity = templateIdentity(text);
+                if (!identity.name && !identity.card && !this.manager.extractOrderInfo(text).isValid) return;
+                e.preventDefault();
+                this.open(text, false);
+            });
+        }
+        on('extract-order-input', 'input', e => {
+            // Never switch on a partially typed name or an unfinished IME composition.
+            this.preview(!e.isComposing && (e.inputType === 'insertFromPaste' || e.data?.length > 1));
+        });
         on('extract-order-modal', 'dismiss', () => {
             this.pasteVersion++;
             this.result = null;
@@ -28,39 +40,94 @@ class Orders {
             const btn = e.target.closest('.multi-project-remove-btn');
             if (!btn) return;
             const projects = this.manager.removeProjectFromCurrent(Number(btn.dataset.index));
+            if (!projects.length) $('operation-project').value = '';
             this.render(true);
-            notify(`已删除消费项目，剩余 ${projects.length} 个项目`);
+            notify('已删除消费项目，剩余 ' + projects.length + ' 个项目');
         });
     }
 
-    async paste() {
+    open(text = '', focus = true) {
+        $('extract-order-input').value = text;
+        $('extract-order-modal').querySelector('details').open = false;
+        openDialog('extract-order-modal', focus ? 'extract-order-input' : 'paste-order-btn');
+        this.preview(Boolean(text), true);
+    }
+
+    async paste(quick = false) {
         const version = ++this.pasteVersion;
+        let text;
         try {
-            const text = await navigator.clipboard.readText();
-            if (version !== this.pasteVersion) return;
-            $('extract-order-input').value = text;
-            this.preview();
-            notify('已从剪贴板粘贴内容');
+            text = await navigator.clipboard.readText();
         } catch {
             if (version !== this.pasteVersion) return;
             notify('无法读取剪贴板，请手动粘贴', true);
-            $('extract-order-input').focus();
+            return $('extract-order-input').focus();
         }
+        if (version !== this.pasteVersion) return;
+        $('extract-order-input').value = text;
+        this.preview(true, quick);
+        if (!text.trim()) notify('剪贴板里没有文字，请粘贴文字模板', true);
     }
 
-    preview() {
+    pendingSwitch(owner) {
+        const current = this.manager.currentBoss;
+        if (!owner || !current || current === owner) return false;
+        const last = this.app.sharing.receipt;
+        const coin = $('exchange-coin').value;
+        const differentCoin = coin && (last?.name !== owner || last.exchangeCoinInput !== coin);
+        return Boolean(this.manager.currentProjects.length || differentCoin || $('operation-amount').value ||
+            $('operation-project').value || $('vip-note').value ||
+            $('co-holder').value !== this.manager.bosses[current].coHolder);
+    }
+
+    preview(auto = false, quick = false) {
         this.pasteVersion++;
         const text = $('extract-order-input').value.trim();
         const output = $('extract-auto-result');
-        const result = this.manager.extractOrderInfo(text);
-        this.result = result.isValid ? result : null;
-        $('apply-order-extract-btn').disabled = !this.result;
+        const button = $('apply-order-extract-btn');
+        const identity = templateIdentity(text);
+        const { owner, error } = matchOwner(identity, this.manager);
+        const order = this.manager.extractOrderInfo(text);
+        // An old receipt can contain freeform project and note text that
+        // looks like a second order. Never import money from a receipt.
+        const valid = !identity.card && order.isValid;
+        this.result = error || (!valid && !owner) ? null : { owner, order: valid ? order : null };
+        button.disabled = !this.result;
+        button.textContent = '应用到消费';
         output.hidden = !text;
-        output.innerHTML = !text ? '' : result.isValid ? this.renderExtractResult(result) : this.renderExtractError(result);
-    }
-
-    getExtractBossMatch(name) {
-        return name && this.manager.findBossByName(name.trim());
+        output.replaceChildren();
+        if (!text) return;
+        if (error) {
+            output.textContent = error;
+            return;
+        }
+        if (auto && owner && !this.pendingSwitch(owner) && owner !== this.manager.currentBoss) {
+            this.app.selectBoss(owner);
+        }
+        const selected = owner && owner === this.manager.currentBoss;
+        if (valid) {
+            order.bossName = identity.name;
+            output.innerHTML = this.renderExtractResult(order, owner);
+            if (!owner && this.manager.currentBoss) button.textContent = '应用给 ' + this.manager.currentBoss;
+        } else if (identity.name || identity.card) {
+            if (quick && selected && identity.card) return this.apply();
+            button.textContent = selected ? '完成' : '仅选择老板';
+            const details = document.createElement('div');
+            details.className = 'extract-result-card';
+            const status = selected ? '已选择老板' : '老板已匹配';
+            const hint = identity.card ? '只识别姓名，原卡的金额和项目不会带入。' : '仅选老板，添加消费项目还需陪陪、类型和总价。';
+            details.textContent = owner ? status + '「' + owner + '」。' + hint
+                : (identity.name ? '未匹配到「' + identity.name + '」' : '未识别到会员姓名') + '，请核对老板库。';
+            output.append(details);
+        } else {
+            output.innerHTML = this.renderExtractError(order);
+        }
+        if (this.pendingSwitch(owner)) {
+            const warning = document.createElement('div');
+            warning.className = 'warning';
+            warning.textContent = '当前「' + this.manager.currentBoss + '」有未处理内容，尚未切换老板。';
+            output.prepend(warning);
+        }
     }
 
     buildExtractProjectPreview(result) {
@@ -70,20 +137,19 @@ class Orders {
         return `${separator}${result.peiwanNames.join(' ')}${sweetPart}${result.duration || ''}${result.projectType} ${result.amount}`;
     }
 
-    renderExtractResult(result) {
+    renderExtractResult(result, bossMatch) {
         const bossName = result.bossName || '';
-        const bossMatch = this.getExtractBossMatch(bossName);
         const warnings = [];
         const current = this.manager.currentBoss;
-        if (this.manager.currentProjects.length && bossMatch && current && bossName !== current) {
-            warnings.push(`当前还有“${escapeHTML(current)}”的待扣项目。切换后，全部项目会一起从“${escapeHTML(bossName)}”扣款。`);
+        if (this.manager.currentProjects.length && bossMatch && current && bossMatch !== current) {
+            warnings.push(`当前还有“${escapeHTML(current)}”的待扣项目。切换后，全部项目会一起从“${escapeHTML(bossMatch)}”扣款。`);
         }
         if (bossName && !bossMatch) warnings.push(`订单老板“${escapeHTML(bossName)}”未在老板库中精确匹配，应用后不会自动切换老板。`);
         if (!bossName) warnings.push('订单未提取到老板名，应用后请手动确认当前老板。');
         if (result.note && result.note.includes('甜蜜')) warnings.push('已识别甜蜜模式，消费项目会自动追加“甜蜜”。');
         const fields = [
             ['派单', result.paiDan || '未提取'],
-            ['老板', bossName ? `${bossName}${bossMatch ? '（已匹配）' : '（未匹配）'}` : '未提取'],
+            ['老板', bossName ? `${bossMatch || bossName}${bossMatch ? (current === bossMatch ? '（已选中）' : '（已匹配）') : '（未匹配）'}` : '未提取'],
             ['陪陪', result.peiwanNames.join('、')],
             ['类型', result.projectType],
             ['时长', result.duration || '未提取'],
@@ -136,20 +202,30 @@ class Orders {
     }
 
     apply() {
-        const result = this.result;
-        if (!result) return;
+        if (!this.result) return;
+        const { owner, order } = this.result;
+        const current = this.manager.currentBoss;
+        const manual = !this.manager.currentProjects.length && ($('operation-amount').value || $('operation-project').value);
+        const warnings = [];
+        if (this.pendingSwitch(owner)) {
+            warnings.push('从「' + current + '」切换到「' + owner + '」？待处理内容会保留，共同持卡人将按新老板更新。');
+        }
+        if (manual && order) warnings.push('将用这份订单替换手填的金额和项目。');
+        if (warnings.length) {
+            return confirmAction(warnings.join(' '), () => this.finish(owner, order), { label: '确认应用' });
+        }
+        this.finish(owner, order);
+    }
+
+    finish(owner, result) {
+        if (owner && owner !== this.manager.currentBoss) this.app.selectBoss(owner);
+        if (!result) {
+            closeDialog();
+            return notify('已选择老板「' + owner + '」，未改动账本');
+        }
         const note = $('vip-note').value || result.note;
         const hasExistingProjects = this.manager.currentProjects.length > 0;
-        let bossStatus = '';
-        if (result.bossName) {
-            const bossMatch = this.getExtractBossMatch(result.bossName);
-            if (bossMatch) {
-                this.app.selectBoss(result.bossName);
-                bossStatus = `，已自动选择老板：${result.bossName}`;
-            } else {
-                bossStatus = '，老板未匹配，请手动确认';
-            }
-        }
+        const bossStatus = owner ? '，老板：' + owner : '，请核对扣款对象';
         const projectData = {
             peiwanNames: result.peiwanNames,
             projectType: result.projectType,

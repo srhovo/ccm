@@ -114,3 +114,31 @@
     *, *::before, *::after { transition: none !important; animation: none !important; }
     button:active, .button:active { transform: none !important; }
 }
+@media (max-width: 760px) {
+    .choices button { min-height: 42px; }
+    .format-row { padding-top: 10px; }
+    #picture-modal footer button { padding-inline: 10px; }
+}
+@media (max-width: 384px) {
+    .choices button, #picture-modal footer button { padding-inline: 6px; }
+    #picture-modal footer button { gap: 4px; }
+    #picture-modal footer .icon { width: 16px; }
+    #copy-and-consume-btn .icon { display: none; }
+    .preview .row { gap: 6px; }
+}
+@media (max-width: 1050px) {
+    #thumbnail { flex: auto; max-height: 62vh; }
+    #thumbnail img { height: auto; max-height: 62vh; }
+}
+@media (max-width: 368px) {
+    .membership .member-art { width: 30%; top: 33%; }
+    .membership .figures { width: 100%; gap: 14%; }
+}
+@media (max-width: 1100px) {
+    #copy-and-consume-btn { padding-inline: 7px; gap: 4px; }
+}
+@media (max-width: 365px) {
+    .preview .title { gap: 2px; }
+    .preview .title button { font-size: 12px; }
+    .preview .title button .icon { display: none; }
+}

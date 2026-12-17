@@ -129,20 +129,26 @@ async function copyText(text) {
 }
 
 // Safari may require a clipboard call during the tap itself. Resolve the
-// deferred text only after commit. A failed transaction supplies no receipt.
-function prepareClipboard() {
-    if (!navigator.clipboard?.write || !window.ClipboardItem) return null;
+// deferred content only after commit. A failed transaction supplies no receipt.
+function prepareClipboard(type = 'text/plain') {
+    try {
+        if (!navigator.clipboard?.write || !window.ClipboardItem) return null;
+    } catch { return null; }
     let deliver, cancel;
     const content = new Promise((resolve, reject) => { deliver = resolve; cancel = reject; });
     content.catch(() => {});
     try {
-        const task = navigator.clipboard.write([new ClipboardItem({ 'text/plain': content })])
+        const task = navigator.clipboard.write([new ClipboardItem({ [type]: content })])
             .then(() => true, () => false);
         return {
             cancel: () => cancel(new Error('未扣款')),
-            async finish(text) {
-                deliver(new Blob([text], { type: 'text/plain' }));
-                return await task || copyText(text);
+            async finish(value) {
+                if (type === 'text/plain') {
+                    deliver(new Blob([value], { type }));
+                    return await task || copyText(value);
+                }
+                deliver(value);
+                return task;
             }
         };
     } catch {

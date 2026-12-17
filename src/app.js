@@ -18,6 +18,7 @@ class ClubCardApp {
         }
         this.directory = new Directory(this);
         this.orders = new Orders(this);
+        this.sharing = new ReceiptSharing();
         this.schemes = new SchemeEditor(m, () => this.orders.render());
         this.backup = new Backup(this);
         this.renderClub();
@@ -107,7 +108,7 @@ class ClubCardApp {
         };
         // Keep the exact receipt inputs stable until commit, including while
         // an import is preparing its recovery copy. Do not queue double taps.
-        for (const name of ['click', 'submit', 'beforeinput', 'keydown', 'cancel', 'drop']) {
+        for (const name of ['click', 'submit', 'beforeinput', 'keydown', 'cancel', 'paste', 'drop']) {
             document.addEventListener(name, e => {
                 if (!frozen) return;
                 e.preventDefault();
@@ -134,6 +135,7 @@ class ClubCardApp {
             'copy-and-consume-btn': () => this.copyAndConsume(),
             'copy-only': async () => {
                 const copied = await this.copyCardToClipboard();
+                if (!copied) this.sharing.showText();
                 notify(copied ? '模板已复制，未扣款' : '复制失败，请手动复制模板', !copied);
             },
             'recharge-btn': () => this.recharge(),
@@ -200,7 +202,9 @@ class ClubCardApp {
             project: $('operation-project').value,
             note: $('vip-note').value
         });
-        const clipboard = this.manager.busy ? prepareClipboard() : null;
+        const image = this.sharing.format === 'image';
+        const clipboard = this.manager.busy && (!image || supportsPngCopy())
+            ? prepareClipboard(image ? 'image/png' : 'text/plain') : null;
         let result;
         try {
             result = await debit;
@@ -213,12 +217,11 @@ class ClubCardApp {
             return notify(result.message, true);
         }
         this.generateCard();
-        const pending = clipboard ? clipboard.finish($('card-content').textContent) : this.copyCardToClipboard();
+        const pending = this.sharing.afterDebit(clipboard, image, result.message);
         $('vip-note').value = '';
         this.orders.clear();
         this.directory.refresh();
-        const copied = await pending;
-        notify(copied ? `扣款成功并已复制: ${result.message}` : '扣款成功，但复制失败，请手动复制模板', !copied);
+        await pending;
     }
 
     generateCard(mode = '') {
@@ -232,14 +235,15 @@ class ClubCardApp {
                 : (manual ? '\n' + manual : '');
         }
         const receipt = $('card-content');
-        receipt.textContent = formatCard({
+        const data = makeReceipt({
             boss: bosses[currentBoss], clubName: config.clubName, mode,
             amountInput: $('operation-amount').value, vipNoteInput: $('vip-note').value,
             exchangeCoinInput: $('exchange-coin').value, projectText, now: new Date()
         });
+        receipt.textContent = formatCard(data);
+        this.sharing.setReceipt(data);
         receipt.scrollTop = 0;
-        $('preview-state').textContent = '最近生成 · ' + currentBoss;
-        $('copy-only').disabled = false;
+        this.sharing.labelOwner(currentBoss);
         if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
             receipt.animate?.([{ opacity: 0.5, transform: 'translateY(3px)' }, { opacity: 1, transform: 'none' }], 190);
         }
