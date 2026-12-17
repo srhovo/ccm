@@ -26,9 +26,7 @@ class ReceiptSharing {
         on('copy-format', 'click', e => {
             const button = e.target.closest('[data-format]');
             if (!button) return;
-            this.format = button.dataset.format;
-            rememberChoice('format', this.format);
-            this.updateChoices();
+            this.setFormat(button.dataset.format);
         });
         on('picture-style', 'click', e => {
             const button = e.target.closest('[data-style]');
@@ -46,6 +44,12 @@ class ReceiptSharing {
             'share-picture': () => this.share()
         });
         on('picture-modal', 'dismiss', () => this.release());
+    }
+
+    setFormat(format) {
+        this.format = format;
+        rememberChoice('format', format);
+        this.updateChoices();
     }
 
     updateChoices() {
@@ -241,7 +245,7 @@ class ReceiptSharing {
         if (receipt !== this.receipt) return;
         if (ok) return notify('已扣款，图片已复制 · ' + receipt.name);
         const hint = clipboard ? '已扣款，图片复制失败。' : '已扣款，当前浏览器未能直接复制图片。';
-        if (dialogs.length) {
+        if (dialogs.length && dialogs.at(-1) !== $('work-modal')) {
             notify(hint + '请在扣卡模板中查看。', true);
         } else {
             await this.show(hint);

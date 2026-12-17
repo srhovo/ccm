@@ -145,6 +145,7 @@ class Backup {
         if (!el) return;
         const stats = this.manager.getDataStats();
         el.innerHTML = `导入会<strong>整体替换</strong>当前全部数据。当前共有 ${stats.bossCount} 位老板、${stats.recordCount} 条记录。`;
+        if (this.manager.batch) el.append('导入后会清除当前分单和回执，请先保存所需文案和图片。');
     }
 
     setImportValidateState(state, text) {
@@ -266,6 +267,9 @@ class Backup {
         }
         closeDialog();
         this.app.sharing.setReceipt(null);
+        this.app.work.reset();
+        this.app.orders.clear();
+        $('vip-note').value = $('exchange-coin').value = '';
         this.app.renderClub();
         $('boss-search').value = '';
         this.app.directory.refresh();

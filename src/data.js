@@ -266,7 +266,9 @@ class CardData {
         catch { this.markerUnavailable = true; }
     }
 
-    accept({ head, bosses, row }, old) {
+    accept({ head, bosses, row, rows, batch }, old) {
+        if (batch !== undefined) this.batch = batch;
+        if (rows) for (const updated of rows) this.bosses[updated.name] = updated;
         this.head = head;
         this.config = head.config;
         if (bosses) this.bosses = bosses;

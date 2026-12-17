@@ -19,6 +19,7 @@ class ClubCardApp {
         this.directory = new Directory(this);
         this.orders = new Orders(this);
         this.sharing = new ReceiptSharing();
+        this.work = new Workbench(this);
         this.schemes = new SchemeEditor(m, () => this.orders.render());
         this.backup = new Backup(this);
         this.renderClub();
@@ -219,7 +220,9 @@ class ClubCardApp {
         this.generateCard();
         const pending = this.sharing.afterDebit(clipboard, image, result.message);
         $('vip-note').value = '';
+        const settled = this.work.singleOrders;
         this.orders.clear();
+        this.work.singles(settled, true);
         this.directory.refresh();
         await pending;
     }
@@ -234,16 +237,20 @@ class ClubCardApp {
                 ? this.manager.generateMultiProjectText(currentProjects)
                 : (manual ? '\n' + manual : '');
         }
-        const receipt = $('card-content');
         const data = makeReceipt({
             boss: bosses[currentBoss], clubName: config.clubName, mode,
             amountInput: $('operation-amount').value, vipNoteInput: $('vip-note').value,
             exchangeCoinInput: $('exchange-coin').value, projectText, now: new Date()
         });
+        this.present(data);
+    }
+
+    present(data) {
+        const receipt = $('card-content');
         receipt.textContent = formatCard(data);
         this.sharing.setReceipt(data);
         receipt.scrollTop = 0;
-        this.sharing.labelOwner(currentBoss);
+        this.sharing.labelOwner(this.manager.currentBoss);
         if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
             receipt.animate?.([{ opacity: 0.5, transform: 'translateY(3px)' }, { opacity: 1, transform: 'none' }], 190);
         }

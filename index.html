@@ -638,6 +638,111 @@ dialog #status-bar { position: absolute; top: 10px; max-width: calc(100% - 98px)
     .preview .title button { font-size: 12px; }
     .preview .title button .icon { display: none; }
 }
+
+.work-banner, #work-entry, .extract-summary, .order-line, .debit-controls, .group-heading {
+    display: flex; gap: 9px; align-items: center; min-width: 0;
+}
+.work-banner { background: linear-gradient(112deg, #f4f0ff, #edf6fc); border-radius: 15px; padding-right: 9px; }
+#work-entry { flex: 1; padding: 9px 6px 9px 10px; text-align: left; color: var(--ink); background: transparent; white-space: normal; }
+#work-entry > span:nth-child(2), .group-heading > :first-child, .order-line div, .extract-summary > :first-child { flex: 1; min-width: 0; }
+#work-entry .badge { background: white; }
+#work-entry > .icon { transform: rotate(-90deg); color: var(--purple); }
+#work-entry small { margin-top: 1px; font-weight: 400; color: var(--secondary); }
+#single-settlement { flex: none; padding-inline: 5px; }
+#work-modal { width: min(630px, 96vw); height: min(860px, 92dvh); }
+#work-modal header { border: 0; }
+#end-batch { color: var(--secondary); padding: 0 6px; margin-right: 0; }
+#work-tabs { flex: none; margin: 0 var(--pad) 13px; background: #f0edfa; }
+#work-tabs button { min-height: 42px; font-size: 15px; background: transparent; }
+#work-tabs button[aria-pressed=true] { background: white; }
+#work-body { background: #f8f8fc; flex: 1; padding-top: 15px; border-top: 1px solid var(--line); }
+.work-totals { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border-radius: 16px; background: linear-gradient(110deg,#ece7ff,#e6f2fd); padding: 15px 3px; }
+.work-totals div { text-align: center; min-width: 0; padding: 0 5px; }
+.work-totals div + div { border-left: 1px solid #ffffffab; }
+.work-totals span { display: block; font-size: 12px; color: var(--secondary); }
+.work-totals b { display: block; color: #483975; margin-top: 3px; font-size: 17px; }
+.work-tools { margin: 9px 0; font-size: 14px; }
+#batch-format { background: #efedf6; }
+#batch-format button { min-height: 38px; }
+#group-search { margin-bottom: 12px; background: white; }
+.debit-card, .pay-card { content-visibility: auto; contain-intrinsic-size: auto 155px; }
+#pay-modes { background: #eaeaf4; margin-bottom: 12px; }
+#pay-modes button { min-height: 42px; }
+#fill-pay { width: 100%; margin-top: 12px; }
+#fill-fields { margin-top: 16px; }
+#fill-fields .row { margin-top: 8px; }
+#fill-fields label { flex: 1; min-width: 0; }
+#fill-fields input { margin-top: 6px; }
+#pay-totals { background: linear-gradient(120deg,#daf4ec,#e4f3ff); grid-template-columns: 1fr 1fr 1fr 1.6fr; }
+#pay-totals b { color: #226257; }
+.work-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+#bind-list { margin-top: 12px; gap: 6px; }
+#bind-list button { justify-content: space-between; text-align: left; white-space: normal; }
+.debit-card, .pay-card { background: white; border: 1px solid var(--line); border-radius: 17px; padding: 15px; box-shadow: 0 2px 7px #3f347b05; }
+.debit-card.is-paid { background: #f6fffb; border-color: #ceebe0; }
+.is-paid .group-heading small { color: var(--leaf); }
+.group-heading b { font-size: 20px; color: var(--purple); max-width: 55%; }
+.is-paid .group-heading b, .pay-card .group-heading b { color: var(--leaf); }
+.debit-card summary { font-size: 13px; line-height: 1.55; padding: 12px 0; color: var(--secondary); }
+.order-line { padding: 8px 0; border-top: 1px solid var(--line); font-size: 13px; }
+.debit-controls { margin-top: 4px; }
+.debit-controls button { flex: auto; padding-inline: 9px; font-size: 14px; }
+.debit-controls .primary, .debit-controls .mint { flex: 2; }
+.debit-controls:empty { display: none; }
+.debit-card .warning { margin: 0 0 10px; }
+#debit-actions button { flex: 1; }
+#debit-actions button.primary { flex: 1.5; }
+#pay-actions { flex-direction: column; gap: 7px; align-items: stretch; padding-top: 6px; }
+#pay-actions .title { gap: 8px; }
+#team-equation { font-size: 14px; font-weight: 600; max-height: 75px; overflow-y: auto; }
+#copy-team { flex: none; }
+.pay-card { padding-block: 10px 14px; }
+.pay-card button { min-width: 38px; }
+.pay-card .group-heading b { font-size: 17px; }
+.pay-tags { display: flex; gap: 6px; flex-wrap: wrap; }
+.pay-tags span { font-size: 13px; padding: 3px 8px; background: #f3efff; border-radius: 8px; color: #584484; }
+.pay-card:nth-child(3n+2) .pay-tags span { background: var(--peach); color: var(--copper); }
+.pay-card:nth-child(3n) .pay-tags span { background: var(--sky); color: var(--blue); }
+.pay-calc { color: var(--secondary); font-size: 14px; }
+.pay-tags:not(:empty) { margin-top: 8px; }
+#batch-text { white-space: pre-wrap; font-size: 14px; }
+#extract-order-modal .title { align-items: center; flex-wrap: wrap; gap: 6px; }
+.paste-tools { gap: 7px; }
+.paste-tools button { padding-inline: 10px; min-height: 42px; }
+#extract-auto-result .work-list { gap: 0; }
+#split-projects { margin-top: 10px; width: 100%; }
+.extract-summary { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.extract-summary > :last-child { max-width: 50%; text-align: right; }
+@media (max-width: 760px) {
+    #work-modal { width: min(100%, 560px); height: 94dvh; }
+    #work-tabs { margin-bottom: 9px; }
+    #work-body { padding: 12px; }
+    .debit-card, .pay-card { padding-inline: 13px; }
+    .work-totals b { font-size: 15px; }
+    .work-totals { padding-block: 12px; }
+    #pay-modes button { padding-inline: 4px; }
+    #batch-format button, .paste-tools button { min-height: 44px; }
+}
+@media (max-width: 420px) {
+    .paste-tools button, #debit-actions button, #extract-order-modal footer button, .debit-controls button { padding-inline: 7px; gap: 4px; font-size: 13px; }
+    .paste-tools { gap: 4px; }
+    #extract-order-modal .title { font-size: 13px; }
+    #work-entry small { font-size: 11px; }
+    .group-heading b { font-size: 17px; }
+    .debit-controls { gap: 6px; }
+}
+@media (max-width: 356px) {
+    .paste-tools .icon, .debit-controls .icon, #work-entry .badge { display: none; }
+    .work-totals b { font-size: 14px; }
+}
+@media (max-height: 520px) {
+    #work-modal { height: 98dvh; max-height: 98dvh; }
+    #work-modal header, #work-modal footer { padding-block: 3px; }
+    #work-tabs { margin-bottom: 3px; }
+    #work-tabs button { min-height: 34px; }
+    #team-equation { max-height: 42px; }
+    #pay-actions { gap: 2px; }
+}
 </style>
 </head>
 <body>
@@ -815,6 +920,13 @@ dialog #status-bar { position: absolute; top: 10px; max-width: calc(100% - 98px)
             <div class="title">
                 <h2><span class="badge mint"><svg class="icon" aria-hidden="true"><use href="#i-wallet"/></svg></span>消费与充值</h2>
                 <button class="text" id="view-history-btn"><svg class="icon" aria-hidden="true"><use href="#i-history"/></svg>查看历史</button>
+            </div>
+            <div class="work-banner">
+                <button id="work-entry" aria-haspopup="dialog">
+                    <span class="badge lavender"><svg class="icon" aria-hidden="true"><use href="#i-extract"/></svg></span>
+                    <span>分单结账<small id="work-status">多单粘贴 · 按老板扣款 · 陪陪结账</small></span><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg>
+                </button>
+                <button class="text" id="single-settlement" hidden>单笔结账</button>
             </div>
             <div class="field">
                 <label for="operation-amount">金额</label>
@@ -1027,10 +1139,10 @@ dialog #status-bar { position: absolute; top: 10px; max-width: calc(100% - 98px)
     </footer>
 </dialog>
 <dialog id="extract-order-modal" aria-labelledby="extract-title">
-    <header><h2 id="extract-title"><svg class="icon" aria-hidden="true"><use href="#i-extract"/></svg>识别订单与扣卡模板</h2><button data-close aria-label="关闭" id="close-extract-order-modal"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></header>
+    <header><h2 id="extract-title"><svg class="icon" aria-hidden="true"><use href="#i-extract"/></svg>提取订单</h2><button data-close aria-label="关闭" id="close-extract-order-modal"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></header>
     <div class="body">
         <div class="title">
-            <details><summary>查看订单示例</summary>
+            <details><summary>示例</summary>
                 <pre>派单：沫沫
 陪陪：绛于 下雪 小阳 小帆 小橘 贝斯 孤豪
 老板：小帆
@@ -1042,14 +1154,20 @@ dialog #status-bar { position: absolute; top: 10px; max-width: calc(100% - 98px)
 到手：3.5
 备注：</pre>
             </details>
-            <button class="lavender" id="paste-order-btn"><svg class="icon" aria-hidden="true"><use href="#i-paste"/></svg>一键粘贴</button>
+            <div class="row paste-tools">
+                <button class="text" id="clear-extract">清空</button>
+                <button class="lavender" id="paste-order-btn"><svg class="icon" aria-hidden="true"><use href="#i-paste"/></svg>粘贴</button>
+                <button class="mint" id="append-order-btn"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>追加粘贴</button>
+            </div>
         </div>
-        <textarea id="extract-order-input" aria-label="订单或扣卡模板" placeholder="粘贴订单、扣卡模板或「老板：姓名」…" rows="5" spellcheck="false"></textarea>
-        <p class="hint">粘贴后自动匹配老板。旧卡只选人，完整订单可添加消费项目。</p>
+        <textarea id="extract-order-input" aria-label="订单或扣卡模板" placeholder="可一次粘贴多笔订单，也可分次追加…" rows="5" spellcheck="false"></textarea>
+        <p class="hint">多单按老板分组。旧扣卡模板只用于选人。</p>
+        <button class="lavender" id="split-projects" hidden>连同主页待扣项目一起分单</button>
         <div id="extract-auto-result" aria-live="polite"></div>
     </div>
     <footer>
         <button class="primary" id="apply-order-extract-btn" disabled>应用到消费</button>
+        <button class="mint" id="preview-pay" hidden>看结账</button>
         <button data-close id="close-order-extract-btn">关闭</button>
     </footer>
 </dialog>
@@ -1095,6 +1213,90 @@ dialog #status-bar { position: absolute; top: 10px; max-width: calc(100% - 98px)
         </div>
     </div>
     <footer><button class="primary" id="backup-now">导出当前账本</button><button data-close>关闭</button></footer>
+</dialog>
+<dialog id="work-modal" aria-labelledby="work-title">
+    <header>
+        <h2 id="work-title"><svg class="icon" aria-hidden="true"><use href="#i-wallet"/></svg>分单结账</h2>
+        <div class="row">
+            <button class="text" id="end-batch">结束本批</button>
+            <button data-close aria-label="关闭分单结账"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+        </div>
+    </header>
+    <div class="choices" id="work-tabs" role="group" aria-label="本批订单">
+        <button data-view="debit" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#i-card"/></svg>老板扣卡</button>
+        <button data-view="pay" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-coin"/></svg>陪陪结账</button>
+    </div>
+    <div class="body" id="work-body">
+        <section id="debit-panel" aria-label="按老板扣款">
+            <div class="work-totals" id="batch-totals"></div>
+            <div class="title work-tools">
+                <strong id="debit-progress"></strong>
+                <div class="choices" id="batch-format" role="group" aria-label="单人扣款复制格式">
+                    <button data-format="text"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg>文字</button>
+                    <button data-format="image"><svg class="icon" aria-hidden="true"><use href="#i-picture"/></svg>图片</button>
+                </div>
+            </div>
+            <input type="search" hidden id="group-search" placeholder="查找老板或陪陪" aria-label="查找本批老板或陪陪" autocomplete="off">
+            <p class="hint" id="group-empty" hidden>没有找到对应的订单。</p>
+            <div id="debit-groups" class="work-list"></div>
+            <p class="hint">单独扣款会复制该老板的模板。批量扣款后，请逐张复制。已扣记录不会重复计入。</p>
+        </section>
+        <section id="pay-panel" aria-label="查看并执行结账" hidden>
+            <div class="choices" id="pay-modes" role="group" aria-label="选择结账模式">
+                <button data-mode="common">常规结账</button>
+                <button data-mode="project">同项目结账</button>
+                <button data-mode="smart">智能结账</button>
+            </div>
+            <div class="work-totals" id="pay-totals"></div>
+            <p class="hint" id="pay-description"></p>
+            <div class="warning" id="pay-warning" hidden></div>
+            <button class="lavender" id="fill-pay" hidden>补全到手与团抽</button>
+            <div class="title work-tools"><h3>查看并执行结账</h3><button class="text" id="export-pay"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>导出 CSV</button></div>
+            <div id="pay-results" class="work-list"></div>
+        </section>
+    </div>
+    <footer id="debit-actions">
+        <button id="batch-append" class="lavender"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>追加订单</button>
+        <button id="debit-all" class="primary"></button>
+    </footer>
+    <footer id="pay-actions" hidden>
+        <div class="title">
+            <div id="team-equation"></div>
+            <button class="text" id="copy-team"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg>复制团抽</button>
+        </div>
+        <button class="primary" id="copy-pay"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg>复制结账文案</button>
+    </footer>
+</dialog>
+
+<dialog id="fill-modal" aria-labelledby="fill-title">
+    <header><h2 id="fill-title">补全结账信息</h2><button data-close aria-label="关闭"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></header>
+    <div class="body">
+        <p class="hint">可分次补填。没有团抽请填 0，留空表示未知。只更新结账计算，不会改动余额和扣卡模板。</p>
+        <div id="fill-fields" class="stack"></div>
+    </div>
+    <footer><button class="primary" id="save-pay">保存并重算</button><button data-close>取消</button></footer>
+</dialog>
+
+<dialog id="bind-modal" aria-labelledby="bind-title">
+    <header><h2 id="bind-title">匹配老板</h2><button data-close aria-label="关闭"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></header>
+    <div class="body">
+        <label id="bind-order" for="bind-search"></label>
+        <input type="search" id="bind-search" autocomplete="off" placeholder="按姓名或拼音首字母搜索">
+        <div id="bind-list" class="work-list"></div>
+    </div>
+</dialog>
+<dialog id="extra-modal" aria-labelledby="extra-title">
+    <header><h2 id="extra-title">模板信息</h2><button data-close aria-label="关闭"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></header>
+    <div class="body stack">
+        <div><label for="extra-note">VIP 存单</label><input id="extra-note" maxlength="1000" placeholder="只用于这位老板的本次模板"></div>
+        <div><label for="extra-coin">兑换币</label><input id="extra-coin" placeholder="如 100币"></div>
+    </div>
+    <footer><button id="save-extra" class="primary">保存模板信息</button><button data-close>取消</button></footer>
+</dialog>
+<dialog id="batch-text-modal" aria-labelledby="batch-text-title">
+    <header><h2 id="batch-text-title">扣卡文字</h2><button data-close aria-label="关闭"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></header>
+    <div class="body"><textarea id="batch-text" rows="13" aria-labelledby="batch-text-title" readonly></textarea></div>
+    <footer><button id="copy-batch-text" class="primary"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg>复制文字</button><button data-close>完成</button></footer>
 </dialog>
 
 <div id="status-bar" role="status" aria-live="polite" aria-atomic="true" hidden></div>
@@ -1205,6 +1407,16 @@ class LedgerStore {
                     !Array.isArray(head.config.separatorSettings?.separatorSchemes)) throw inconsistent();
                 const bosses = Object.create(null);
                 const ids = new Set();
+                const state = { head, bosses };
+                read(s.meta.get('orderBatch'), batch => {
+                    // A missing or stale draft must not look like a fresh
+                    // batch. Keep the ledger and its export accessible.
+                    if (batch === undefined && head.batchRevision === undefined) state.batch = null;
+                    else state.batch = batch && batch.revision === head.batchRevision &&
+                        validIndex(batch.revision) && batch.revision <= head.version &&
+                        batch.orders?.length === head.batchSize && batch.receipts?.length === head.receiptCount
+                        ? batch : { damaged: true };
+                });
                 let total = 0;
                 if (head.deleted) {
                     validateRow(head.deleted);
@@ -1220,7 +1432,7 @@ class LedgerStore {
                         total += row.count;
                     }
                     if (total !== head.recordCount) throw inconsistent();
-                    done({ head, bosses });
+                    done(state);
                 });
                 read(s.records.count(), n => {
                     if (n !== head.recordCount + (head.deleted?.count || 0)) throw inconsistent();
@@ -1238,6 +1450,12 @@ class LedgerStore {
                 if (version === 0 ? current !== undefined : current?.version !== version) throw conflict();
                 if (!current && change.type !== 'replace') throw inconsistent();
                 const head = { ...current, version: version + 1, savedAt: new Date().toISOString() };
+                const clearBatch = () => {
+                    delete head.batchRevision;
+                    delete head.batchSize;
+                    delete head.receiptCount;
+                    s.meta.delete('orderBatch');
+                };
                 let row;
                 switch (change.type) {
                     case 'replace': {
@@ -1261,7 +1479,41 @@ class LedgerStore {
                             head.bossCount++;
                             head.recordCount += account.count;
                         }
-                        done({ head, bosses: directory });
+                        clearBatch();
+                        done({ head, bosses: directory, batch: null });
+                        break;
+                    }
+                    case 'batch': {
+                        // A batch revision, its receipts and every corresponding
+                        // debit share one commit, including the all-boss action.
+                        const rows = [];
+                        const ids = new Set();
+                        for (const { old, record } of change.debits) {
+                            if (ids.has(old.id) || record.before !== old.remaining || record.after < 0 ||
+                                record.amount <= 0 || !Number.isFinite(record.amount) ||
+                                Math.round(record.before * 100) - Math.round(record.amount * 100) !==
+                                Math.round(record.after * 100)) throw inconsistent();
+                            ids.add(old.id);
+                            const row = { ...old, remaining: record.after, updatedAt: head.savedAt, count: old.count + 1 };
+                            validateRow(row);
+                            read(s.accounts.get(old.name), stored => {
+                                if (stored?.id !== old.id || stored.count !== old.count || stored.remaining !== record.before) {
+                                    throw conflict();
+                                }
+                            });
+                            s.accounts.put(row, old.name);
+                            s.records.add(record, [old.id, old.count]);
+                            head.recordCount++;
+                            rows.push(row);
+                        }
+                        const batch = change.batch && { ...change.batch, revision: head.version };
+                        if (batch) {
+                            head.batchRevision = head.version;
+                            head.batchSize = batch.orders.length;
+                            head.receiptCount = batch.receipts.length;
+                            s.meta.put(batch, 'orderBatch');
+                        } else clearBatch();
+                        done({ head, rows, batch });
                         break;
                     }
                     case 'config':
@@ -1305,7 +1557,7 @@ class LedgerStore {
                     default: throw inconsistent();
                 }
                 s.meta.put(head, 'head');
-                if (change.type !== 'replace') done({ head, row });
+                if (change.type !== 'replace' && change.type !== 'batch') done({ head, row });
             });
         });
     }
@@ -1625,7 +1877,9 @@ class CardData {
         catch { this.markerUnavailable = true; }
     }
 
-    accept({ head, bosses, row }, old) {
+    accept({ head, bosses, row, rows, batch }, old) {
+        if (batch !== undefined) this.batch = batch;
+        if (rows) for (const updated of rows) this.bosses[updated.name] = updated;
         this.head = head;
         this.config = head.config;
         if (bosses) this.bosses = bosses;
@@ -2615,9 +2869,7 @@ class ReceiptSharing {
         on('copy-format', 'click', e => {
             const button = e.target.closest('[data-format]');
             if (!button) return;
-            this.format = button.dataset.format;
-            rememberChoice('format', this.format);
-            this.updateChoices();
+            this.setFormat(button.dataset.format);
         });
         on('picture-style', 'click', e => {
             const button = e.target.closest('[data-style]');
@@ -2635,6 +2887,12 @@ class ReceiptSharing {
             'share-picture': () => this.share()
         });
         on('picture-modal', 'dismiss', () => this.release());
+    }
+
+    setFormat(format) {
+        this.format = format;
+        rememberChoice('format', format);
+        this.updateChoices();
     }
 
     updateChoices() {
@@ -2830,7 +3088,7 @@ class ReceiptSharing {
         if (receipt !== this.receipt) return;
         if (ok) return notify('已扣款，图片已复制 · ' + receipt.name);
         const hint = clipboard ? '已扣款，图片复制失败。' : '已扣款，当前浏览器未能直接复制图片。';
-        if (dialogs.length) {
+        if (dialogs.length && dialogs.at(-1) !== $('work-modal')) {
             notify(hint + '请在扣卡模板中查看。', true);
         } else {
             await this.show(hint);
@@ -3233,43 +3491,1027 @@ class SchemeEditor {
 }
 
 // matching.js
+function templateKey(value) {
+    return value.normalize('NFKC')
+        .replace(/[\s\u200B\uFEFF]/gu, '').replace(/^[^\p{L}\p{N}]+/u, '').replace(/[】\]]$/, '');
+}
+
 // Read only explicit owner fields. Keep the raw value for exact lookup, including
 // stylised letters, internal spaces, emoji joiners and literal @ in stored names.
 function templateIdentity(text) {
     const names = new Set();
     let card = false;
     let prices = 0;
-    for (const line of text.split(/\r\n?|\n/)) {
+    for (const line of text.split(/\r\n?|\n|\u2028|\u2029/)) {
         const colon = line.search(/[:：]/);
         if (colon < 0) continue;
-        const key = line.slice(0, colon).normalize('NFKC')
-            .replace(/[\s\u200B\uFEFF]/gu, '').replace(/^[^\p{L}\p{N}]+/u, '').replace(/[】\]]$/, '');
+        const key = templateKey(line.slice(0, colon));
         const member = /^(?:尊贵的|感谢)?VIP会员(?:姓名|昵称)?$/i.test(key);
-        if (key === '总价') prices++;
+        if (key === '总价' || key === '总额') prices++;
         if (member || /^(?:VIP总充值|剩余金额|本次消费|本次充值)$/i.test(key)) card = true;
-        if (!member && !/^老板(?:姓名|昵称|名)?$/.test(key)) continue;
+        if (!member && key !== '客户' && !/^老板(?:姓名|昵称|名)?$/.test(key)) continue;
         const name = line.slice(colon + 1).trim();
         if (name) names.add(name);
     }
     return { name: names.values().next().value || '', card, conflict: names.size > 1 || prices > 1 };
 }
 
+const ownerIndexes = new WeakMap();
+const normalizeOwner = value => value.normalize('NFKC').replace(/[\u200B\uFEFF]/g, '')
+    .replace(/^@\s*/, '').trim().replace(/\s+/g, ' ');
+
+// Account rows are replaced after a successful transaction. Reuse lookups
+// across the order list and while typing, never across ledger revisions.
+function ownerIndex(manager) {
+    const cached = ownerIndexes.get(manager);
+    if (cached && cached.head === manager.head) return cached;
+    const ids = new Map(), names = new Map();
+    for (const row of Object.values(manager.bosses)) {
+        ids.set(row.id, row);
+        const key = normalizeOwner(row.name);
+        names.set(key, names.has(key) ? null : row.name);
+    }
+    const index = { head: manager.head, ids, names };
+    ownerIndexes.set(manager, index);
+    return index;
+}
+
 function matchOwner(identity, manager) {
     const { name, conflict } = identity;
-    if (conflict) return { error: '识别到不同的老板姓名或多笔订单，请一次粘贴一份模板。' };
+    if (conflict) return { error: '姓名或金额有冲突，请核对每笔订单的字段。' };
     if (!name) return {};
     if (manager.findBossByName(name)) return { owner: name };
-    const normalize = value => value.normalize('NFKC').replace(/[\u200B\uFEFF]/g, '')
-        .replace(/^@\s*/, '').trim().replace(/\s+/g, ' ');
-    const key = normalize(name);
+    const key = normalizeOwner(name);
     if (!key) return {};
-    let owner;
-    for (const candidate of Object.keys(manager.bosses)) {
-        if (normalize(candidate) !== key) continue;
-        if (owner) return { error: '多个老板的名字写法相近，请按老板库中的完整姓名修改后再试。' };
-        owner = candidate;
-    }
+    const owner = ownerIndex(manager).names.get(key);
+    if (owner === null) return { error: '多个老板的名字写法相近，请按老板库中的完整姓名修改后再试。' };
     return { owner };
+}
+
+// order-reader.js
+// Order boundaries come from repeated fields, not empty lines. Chat exports
+// can insert blank lines between fields or omit them between messages.
+const ORDER_FIELDS = new Map([
+    ['派单', '派单'], ['派单员', '派单'], ['陪玩', '陪陪'], ['陪陪', '陪陪'],
+    ['老板', '老板'], ['客户', '老板'], ['老板昵称', '老板'], ['老板名', '老板'], ['老板姓名', '老板'],
+    ['总价', '总价'], ['总额', '总价'], ['到手价', '到手'], ['到手', '到手'],
+    ...['团抽', '派抽', '时长', '类型', '备注'].map(key => [key, key])
+]);
+
+function orderFields(raw) {
+    const rows = [];
+    let fields = new Map();
+    let problem = '';
+    function flush() {
+        if (fields.size) rows.push({ fields, problem });
+        fields = new Map();
+        problem = '';
+    }
+    const entries = [];
+    let gap = false;
+    for (const line of raw.split(/\r\n?|\n|\u2028|\u2029/)) {
+        if (!line.trim()) gap = true;
+        const colon = line.search(/[:：]/);
+        if (colon < 0) continue;
+        const key = ORDER_FIELDS.get(templateKey(line.slice(0, colon)));
+        if (!key) continue;
+        entries.push({ key, value: line.slice(colon + 1).trim(), gap });
+        gap = false;
+    }
+    const anchor = key => ['派单', '老板', '陪陪'].includes(key);
+    for (const [i, { key, value, gap }] of entries.entries()) {
+        const next = entries[i + 1]?.key;
+        const body = fields.has('总价') || fields.has('到手') || fields.has('类型') || fields.has('团抽');
+        // An omitted first field must not cause the next order's owner to
+        // be attached to the previous order. Ignore incidental blank lines.
+        if (anchor(key) && fields.size && (
+            (fields.has(key) && (key === '派单' || body || (gap && anchor(next)))) ||
+            (body && anchor(next) && fields.has(next) && (gap || key === '派单' || fields.has('备注')))
+        )) flush();
+        if (fields.has(key)) problem = '同一单出现多个「' + key + '」，请核对原文。';
+        fields.set(key, value);
+    }
+    flush();
+    if (rows.length > 1) {
+        for (const row of rows) {
+            if (row.fields.size === 1 && row.fields.has('老板')) row.problem = '有单独的老板字段，请核对各单姓名。';
+        }
+    }
+    return rows;
+}
+
+function pastedOrders(clipboard) {
+    if (!clipboard) return '';
+    return orderText(clipboard.getData('text/plain') || '', clipboard.getData('text/html'));
+}
+
+async function readOrderClipboard() {
+    const clipboard = navigator.clipboard;
+    // Chat apps can supply multiple items, or truncate only text/plain.
+    if (clipboard?.read) {
+        try {
+            const items = await clipboard.read();
+            const parts = await Promise.all(items.map(async item => {
+                const get = async type => {
+                    if (!item.types.includes(type)) return '';
+                    try { return await (await item.getType(type)).text(); }
+                    catch { return ''; }
+                };
+                return orderText(...await Promise.all([get('text/plain'), get('text/html')]));
+            }));
+            if (parts.some(t => t.trim())) return parts.filter(t => t.trim()).join('\n\n');
+        } catch (error) {
+            if (error.name === 'NotAllowedError') throw error;
+        }
+    }
+    return clipboard.readText();
+}
+
+function orderText(plain, html) {
+    if (!html) return plain;
+    // Convert inertly. Do not insert clipboard HTML or load remote images.
+    const rich = html.replace(/<br\s*\/?>|<\/(?:div|p|li|tr|section|article)>/gi, '\n')
+        .replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+    const count = text => orderFields(text).filter(row => row.fields.has('陪陪') &&
+        (row.fields.has('总价') || row.fields.has('到手'))).length;
+    return !plain.trim() || count(rich) > count(plain) ? rich : plain;
+}
+
+function numericField(value) {
+    if (!value) return null;
+    const clean = value.normalize('NFKC').replace(/[\u200B\uFEFF]/g, '').replace(/^[¥￥]\s*|\s*元$/g, '').trim();
+    if (!/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/.test(clean)) return null;
+    const number = Number(clean.replaceAll(',', ''));
+    return Number.isFinite(number) ? number : null;
+}
+
+function readOrders(raw, manager) {
+    return orderFields(raw).map(({ fields, problem }) => {
+        const get = key => fields.get(key) || '';
+        const bossName = get('老板');
+        const { owner, error } = matchOwner({ name: bossName }, manager);
+        const peiwanNames = get('陪陪').split(/[\s,，、]+/).filter(Boolean);
+        const price = numericField(get('总价'));
+        const amount = price === null ? null : manager.parseMoney(price);
+        const projectType = get('类型');
+        const missing = [];
+        if (!peiwanNames.length) missing.push('陪陪');
+        if (!projectType) missing.push('类型');
+        if (!amount) missing.push('总价');
+        return {
+            bossName, accountId: owner ? manager.bosses[owner].id : null, paid: null,
+            peiwanNames, projectType, amount, duration: get('时长'), note: get('备注'), paiDan: get('派单'),
+            payout: numericField(get('到手')), team: numericField(get('团抽')), dispatch: numericField(get('派抽')),
+            isValid: !problem && !missing.length, problem, missing, ambiguous: !!error
+        };
+    });
+}
+
+function sameOrderKey(o) {
+    const terms = o.originalTerms || o;
+    return JSON.stringify([o.bossName, o.paiDan, o.peiwanNames, o.projectType, o.duration,
+        o.amount, terms.payout, terms.team, o.dispatch, o.note]);
+}
+
+function repeatedOrders(orders, previous = []) {
+    const known = new Set(previous.map(sameOrderKey));
+    const indices = [];
+    orders.forEach((order, i) => {
+        const key = sameOrderKey(order);
+        if (known.has(key)) indices.push(i + 1);
+        known.add(key);
+    });
+    return indices;
+}
+
+// batch.js
+// Persist only the current workbench. The ledger and its JSON backup retain
+// the existing account and transaction format, including after a batch closes.
+function checkBatch(batch, manager) {
+    if (batch === null) return;
+    const fail = () => { throw new Error('分单数据异常，已停止批量扣款。请先核对历史记录。'); };
+    if (!batch || batch.schema !== 1 || !Array.isArray(batch.orders) || !batch.orders.length ||
+        !Array.isArray(batch.receipts) || !manager.isPlainObject(batch.extras)) fail();
+    for (const [id, extra] of Object.entries(batch.extras)) {
+        if (!/^\d+$/.test(id) || !extra || typeof extra.note !== 'string' || typeof extra.coin !== 'string') fail();
+    }
+    const sums = new Map();
+    for (const o of batch.orders) {
+        if (!o || !Array.isArray(o.peiwanNames) || o.peiwanNames.some(n => typeof n !== 'string' || !n) ||
+            [o.bossName, o.paiDan, o.projectType, o.duration, o.note].some(v => typeof v !== 'string') ||
+            !Array.isArray(o.missing) || o.problem || (o.accountId !== null && !validIndex(o.accountId)) ||
+            o.isValid !== Boolean(o.amount && o.projectType && o.peiwanNames.length) ||
+            (o.amount !== null && manager.parseMoney(o.amount) !== o.amount) ||
+            [o.payout, o.team, o.dispatch].some(n => n !== null && (!Number.isFinite(n) || n < 0))) fail();
+        if (o.paid === null) continue;
+        if (!validIndex(o.paid) || !o.isValid || batch.receipts[o.paid]?.id !== o.accountId) fail();
+        sums.set(o.paid, (sums.get(o.paid) || 0) + Math.round(o.amount * 100));
+    }
+    batch.receipts.forEach(({ id, receipt }, i) => {
+        if (!validIndex(id) || !receipt || typeof receipt.projectText !== 'string' || !receipt.projectText ||
+            Object.values(receipt).some(v => typeof v !== 'string') ||
+            !receipt.name || !sums.has(i) || sums.get(i) !== Math.round(Number(receipt.expense) * 100)) fail();
+    });
+}
+
+function batchGroups(batch, manager) {
+    const accounts = ownerIndex(manager).ids;
+    const groups = new Map();
+    batch.orders.forEach((order, index) => {
+        const paid = order.paid !== null;
+        const key = paid ? 'receipt-' + order.paid : order.accountId !== null
+            ? 'account-' + order.accountId : 'unknown-' + index;
+        if (!groups.has(key)) {
+            const account = accounts.get(order.accountId);
+            const receipt = paid ? batch.receipts[order.paid].receipt : null;
+            groups.set(key, {
+                key, account, receipt, name: receipt?.name || account?.name || order.bossName || '未填老板',
+                indices: [], orders: [], cents: 0, problem: '', extras: batch.extras[order.accountId] || {}
+            });
+        }
+        const group = groups.get(key);
+        group.orders.push(order);
+        group.indices.push(index);
+        group.cents += Math.round((order.amount || 0) * 100);
+        if (!order.isValid || !order.amount || !order.peiwanNames.length || !order.projectType) {
+            group.problem = '第 ' + (index + 1) + ' 单缺少有效的' + order.missing.join('、');
+        }
+    });
+    for (const g of groups.values()) {
+        g.amount = g.cents / 100;
+        if (g.receipt) continue;
+        if (!g.account) g.problem ||= g.orders.some(o => o.ambiguous) ? '有多个相近姓名，请手动匹配' : '请先匹配老板';
+        else if (!Number.isSafeInteger(g.cents) || !manager.parseMoney(g.amount)) g.problem ||= '金额无效或超出范围';
+        else if (g.account.remaining < g.amount) g.problem ||= '余额不足，还差 ¥' + manager.formatMoney(g.amount - g.account.remaining);
+    }
+    return [...groups.values()];
+}
+
+class BatchLedger {
+    constructor(manager) { this.manager = manager; }
+
+    get current() { return this.manager.batch || null; }
+
+    async save(batch, debits = []) {
+        checkBatch(batch, this.manager);
+        await this.manager.commit({ type: 'batch', batch, debits });
+    }
+
+    async add(orders) {
+        checkBatch(this.current, this.manager);
+        if (!orders.length || orders.some(o => o.problem || o.paid !== null)) throw new Error('请先核对订单内容');
+        const old = this.current || { schema: 1, orders: [], receipts: [], extras: {} };
+        await this.save({ ...old, orders: [...old.orders, ...orders] });
+    }
+
+    async edit(index, accountId) {
+        const source = this.current;
+        if (source?.orders[index]?.paid !== null) throw new Error('该单已处理，无法修改');
+        const orders = source.orders.slice();
+        if (accountId === null) orders.splice(index, 1);
+        else {
+            if (!ownerIndex(this.manager).ids.has(accountId)) throw new Error('老板不存在');
+            orders[index] = { ...orders[index], accountId };
+        }
+        const extras = { ...source.extras };
+        const oldId = source.orders[index].accountId;
+        if (!orders.some(o => o.paid === null && o.accountId === oldId)) delete extras[oldId];
+        await this.save(orders.length ? { ...source, orders, extras } : null);
+    }
+
+    async setExtras(account, note, coin) {
+        const source = this.current;
+        await this.save({ ...source, extras: { ...source.extras, [account.id]: { note, coin } } });
+    }
+
+    async debit(key, expected) {
+        const m = this.manager;
+        if (m.busy || !expected || expected !== this.current) throw conflict();
+        checkBatch(expected, m);
+        const groups = batchGroups(expected, m).filter(g => !g.receipt && (!key || g.key === key));
+        if (!groups.length) throw new Error('没有待扣项目，请直接复制已生成的模板。');
+        for (const g of groups) if (g.problem) throw new Error(g.name + ' · ' + g.problem);
+        const batch = {
+            ...expected, orders: expected.orders.slice(), receipts: expected.receipts.slice(), extras: { ...expected.extras }
+        };
+        const now = new Date();
+        const debits = [];
+        const receipts = [];
+        const separator = m.currentSeparatorIndex;
+        try {
+            for (const g of groups) {
+                const old = g.account;
+                const before = old.remaining;
+                const after = m.roundMoney(before - g.amount);
+                const project = m.generateMultiProjectText(g.orders.map(o => ({ ...o, note: g.extras.note || o.note })));
+                const receipt = makeReceipt({
+                    boss: { ...old, remaining: after }, clubName: m.config.clubName, amountInput: String(g.amount),
+                    vipNoteInput: g.extras.note || '', exchangeCoinInput: g.extras.coin || '', projectText: project, now
+                });
+                const paid = batch.receipts.push({ id: old.id, receipt }) - 1;
+                for (const i of g.indices) batch.orders[i] = { ...batch.orders[i], paid };
+                delete batch.extras[old.id];
+                debits.push({ old, record: {
+                    type: '消费', amount: g.amount, project, note: g.extras.note || '多项目消费',
+                    timestamp: now.toLocaleString('zh-CN'), before, after
+                } });
+                receipts.push(receipt);
+            }
+        } finally { m.currentSeparatorIndex = separator; }
+        await this.save(batch, debits);
+        return receipts;
+    }
+}
+
+// settlement.js
+// ORCA steps 2 and 3. "到手" is per participant, "团抽" is per order.
+// Use integer units for exact sums, including sub-cent rates from templates.
+const PAY_SCALE = 1000000;
+function payUnits(value) {
+    if (!Number.isFinite(value) || value < 0) return null;
+    const units = Math.round(value * PAY_SCALE);
+    return Number.isSafeInteger(units) && units / PAY_SCALE === value ? units : null;
+}
+function payText(units) {
+    if (units === null) return '—';
+    const digits = String(units).padStart(7, '0');
+    const fraction = digits.slice(-6).replace(/0+$/, '');
+    return digits.slice(0, -6) + (fraction ? '.' + fraction : '');
+}
+const payOrder = (a, b) => b.total - a.total || a.name.localeCompare(b.name, 'zh-Hans-CN');
+
+function settlementFor(orders) {
+    const people = new Map();
+    const projects = [];
+    const issues = [];
+    const unbalanced = [];
+    const team = [];
+    const missingTeam = [];
+    let pay = 0;
+    orders.forEach((o, i) => {
+        const amount = payUnits(o.payout);
+        const rate = payUnits(o.team);
+        if (rate === null) missingTeam.push(i + 1);
+        else team.push(rate);
+        const label = `${i + 1}. ${o.paiDan || '未知派单'} / ${o.bossName || '未知老板'} / ${o.projectType || '未填类型'}${o.duration ? ' / ' + o.duration : ''}`;
+        const names = o.peiwanNames;
+        const error = !names.length ? '缺少陪陪' : amount === null ? '到手缺失或无效'
+            : new Set(names).size !== names.length ? '同一单内陪陪重名' : '';
+        if (error) issues.push('第 ' + (i + 1) + ' 单' + error);
+        const total = error ? null : amount * names.length;
+        projects.push({ label, names, amount, total, note: o.note });
+        if (error) return;
+        const price = payUnits(o.amount), dispatch = payUnits(o.dispatch);
+        if (price !== null && dispatch !== null && rate !== null && total + rate + dispatch !== price) {
+            unbalanced.push(i + 1);
+        }
+        pay += total;
+        for (const name of names) {
+            if (!people.has(name)) people.set(name, { name, total: 0, items: [] });
+            const p = people.get(name);
+            p.total += amount;
+            p.items.push({ amount, index: i });
+        }
+    });
+    const fee = team.reduce((sum, n) => sum + n, 0);
+    if (!Number.isSafeInteger(pay)) issues.push('到手合计超出精确计算范围');
+    const teamText = !Number.isSafeInteger(fee) ? '团抽超出精确计算范围' : missingTeam.length
+        ? '第 ' + missingTeam.join('、') + ' 单团抽缺失或无效'
+        : '团抽总和 = ' + team.map(payText).join(' + ') + ' = ' + payText(fee);
+    return { people: [...people.values()].sort(payOrder), projects, issues, unbalanced, pay, fee, teamText,
+        teamReady: !missingTeam.length && Number.isSafeInteger(fee), smart: null };
+}
+
+// Same scoring as ORCA. Score candidate values once and compare subsets
+// without sorting a new options array per person. Bound combinatorial work.
+function smartSettlement(orders, people) {
+    const positive = people.filter(p => p.total > 0);
+    const baseline = positive.length;
+    const plan = (groups, solos, bounded = false) => {
+        const due = new Map(people.map(p => [p.name, p.total]));
+        for (const g of groups) for (const name of g.names) due.set(name, due.get(name) - g.amount);
+        for (const p of solos) due.set(p.name, due.get(p.name) - p.total);
+        if ([...due.values()].some(n => n !== 0)) throw new Error('智能结账未通过逐人核对，请改用常规结账。');
+        return { groups: groups.sort((a, b) => b.amount - a.amount), solos: solos.sort(payOrder),
+            baseline, labor: groups.length * 3 + solos.length, bounded };
+    };
+    if (baseline > 100) {
+        const buckets = new Map();
+        for (const p of positive) {
+            if (!buckets.has(p.total)) buckets.set(p.total, []);
+            buckets.get(p.total).push(p.name);
+        }
+        const groups = [], solos = [];
+        for (const [amount, names] of buckets) {
+            if (names.length > 3) groups.push({ amount, names });
+            else for (const name of names) solos.push({ name, total: amount, joined: [] });
+        }
+        return plan(groups, solos, true);
+    }
+    const merged = new Map();
+    for (const o of orders) {
+        if (o.peiwanNames.length < 3 || !o.payout) continue;
+        const names = [...o.peiwanNames].sort();
+        const key = JSON.stringify([names, o.payout]);
+        if (!merged.has(key)) merged.set(key, { names, amount: 0 });
+        merged.get(key).amount += payUnits(o.payout);
+    }
+    const sources = new Map();
+    for (const { amount, names } of merged.values()) {
+        if (!sources.has(amount)) sources.set(amount, new Set());
+        names.forEach(name => sources.get(amount).add(name));
+    }
+    const totals = [...new Set(positive.map(p => p.total))].sort((a, b) => a - b);
+    const values = new Set([...sources.keys(), ...totals]);
+    totals.forEach((v, i) => { for (let j = 0; j < i; j++) values.add(v - totals[j]); });
+    const ranked = [];
+    for (const amount of values) {
+        const support = positive.filter(p => p.total >= amount).length;
+        if (support < 3) continue;
+        const score = support + positive.filter(p => p.total === amount).length * 3 + (sources.has(amount) ? 12 : 0);
+        ranked.push({ amount, score });
+    }
+    ranked.sort((a, b) => b.score - a.score || a.amount - b.amount);
+    const shortlist = ranked.filter((v, i) => i < 20 || sources.has(v.amount));
+    const candidates = shortlist.slice(0, 24).map(v => v.amount).sort((a, b) => a - b);
+    const limit = Math.min(4, Math.floor((baseline - 1) / 3), candidates.length);
+    let best = { amounts: [], masks: positive.map(() => 0), labor: baseline, solos: baseline, touches: 0 };
+    function consider(amounts) {
+        const count = amounts.length;
+        const sums = [0], bits = [0];
+        for (let mask = 1; mask < 1 << count; mask++) {
+            const bit = mask & -mask;
+            sums.push(sums[mask ^ bit] + amounts[Math.log2(bit)]);
+            bits.push(bits[mask ^ bit] + 1);
+        }
+        const usage = Array(count).fill(0);
+        const masks = [];
+        let solos = 0, touches = 0;
+        for (const p of positive) {
+            let affinity = 0;
+            for (let i = 0; i < count; i++) if (sources.get(amounts[i])?.has(p.name)) affinity |= 1 << i;
+            let chosen = 0, score = 0;
+            for (let mask = 1; mask < sums.length; mask++) {
+                if (sums[mask] > p.total) continue;
+                // Exact payout, then source affinity, then number of groups,
+                // then largest remainder. Keep the first mask on ties.
+                const rank = (sums[mask] === p.total ? 100 : 0) + bits[mask & affinity] * 10 + bits[mask];
+                if (rank > score || (rank === score && sums[mask] < sums[chosen])) {
+                    chosen = mask;
+                    score = rank;
+                }
+            }
+            if (p.total !== sums[chosen]) solos++;
+            if (count * 3 + solos > best.labor) return;
+            masks.push(chosen);
+            touches += bits[chosen];
+            for (let i = 0; i < count; i++) if (chosen & (1 << i)) usage[i]++;
+        }
+        if (usage.some(n => n < 3)) return;
+        const labor = count * 3 + solos;
+        if (labor < best.labor || (labor === best.labor && (solos < best.solos ||
+            (solos === best.solos && touches > best.touches)))) {
+            best = { amounts: [...amounts], masks, labor, solos, touches };
+        }
+    }
+    function combine(start, need, amounts) {
+        if (!need) return consider(amounts);
+        for (let i = start; i <= candidates.length - need; i++) {
+            amounts.push(candidates[i]);
+            combine(i + 1, need - 1, amounts);
+            amounts.pop();
+        }
+    }
+    for (let k = 1; k <= limit && k * 3 <= best.labor; k++) combine(0, k, []);
+    const groups = best.amounts.map((amount, i) => ({
+        amount, names: positive.filter((p, j) => best.masks[j] & (1 << i)).map(p => p.name)
+    }));
+    const solos = [];
+    positive.forEach((p, i) => {
+        const joined = best.amounts.filter((amount, j) => best.masks[i] & (1 << j));
+        const total = p.total - joined.reduce((sum, n) => sum + n, 0);
+        if (total) solos.push({ name: p.name, total, joined });
+    });
+    return plan(groups, solos, shortlist.length > candidates.length);
+}
+
+const PAY_MODES = { common: '常规结账', project: '同项目结账', smart: '智能结账' };
+
+function settlementReport(orders, data, mode) {
+    const rows = [];
+    const name = PAY_MODES[mode];
+    const summary = [`模式：${name}`, `订单数：${orders.length}`, `陪玩人数：${data.people.length}`];
+    let headers, hint = '';
+    if (data.issues.length) return { name, rows, hint, summary: '', csv: '' };
+    if (mode === 'common') {
+        headers = ['陪玩名字', '个人总收入', '计算过程'];
+        for (const p of data.people) {
+            const total = payText(p.total);
+            const expr = p.items.map(item => payText(item.amount)).join(' + ') + ' = ' + total;
+            const tags = p.items.map(item => '第' + (item.index + 1) + '单 · ' + (orders[item.index].bossName || '未填老板'));
+            rows.push({ title: p.name, amount: total, detail: expr, tags,
+                line: p.name + '：' + total, cells: [p.name, total, expr] });
+        }
+    } else if (mode === 'project') {
+        headers = ['项目', '陪玩名单', '单人到手', '人数', '项目总额'];
+        for (const p of data.projects) {
+            const total = payText(p.total);
+            const expr = `${p.names.length} 人 × ${payText(p.amount)} = ${total}`;
+            rows.push({ title: p.label, amount: total, detail: expr + (p.note ? ' · ' + p.note : ''), tags: p.names,
+                line: p.label + '：' + expr, cells: [p.label, p.names.join(' / '), payText(p.amount), p.names.length, total] });
+        }
+    } else {
+        headers = ['类型', '金额', '人数', '名单', '来源'];
+        data.smart ||= smartSettlement(orders, data.people);
+        const { labor, baseline, groups, solos, bounded } = data.smart;
+        summary.push(`智能结账：${labor} 劳动力（${groups.length} 群聊×3 + ${solos.length} 单独转账）`);
+        hint = `${groups.length} 个群 × 3 + ${solos.length} 笔单转 = ${labor} 劳动力，较逐人转账节省 ${baseline - labor}。每群至少 3 人，可跨群。`
+            + (bounded ? '本批采用精简组合，已逐人核对金额。' : '');
+        groups.forEach((g, i) => {
+            const title = '群聊' + (i < 26 ? String.fromCharCode(65 + i) : String(i + 1));
+            const amount = payText(g.amount);
+            rows.push({ title, amount, detail: `${g.names.length} 人 · 每人 ¥${amount} · 共 ¥${payText(g.names.length * g.amount)}`, tags: g.names,
+                line: `${title} 每人${amount}元：${g.names.join('、')}`,
+                cells: [title, amount, g.names.length, g.names.join(' / '), '允许跨群，成本3'] });
+        });
+        for (const solo of solos) {
+            const amount = payText(solo.total);
+            const total = payText(solo.total + solo.joined.reduce((a, b) => a + b, 0));
+            const detail = '总应收 ' + total + ' · 群内分配 ' + (solo.joined.map(payText).join(' + ') || '0');
+            rows.push({ title: solo.name, amount, detail: '单独转账 · ' + detail, tags: [],
+                line: `单独：${solo.name} ${amount}元`, cells: ['单独转账', amount, 1, solo.name, detail] });
+        }
+    }
+    function csvCell(value) {
+        let s = String(value);
+        if (/^\s*[=+\-@＝＋－＠\t\r]/.test(s)) s = "'" + s;
+        return /[,"\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+    }
+    return { name, rows, hint, summary: [...summary, ...rows.map(r => r.line)].join('\n'),
+        csv: '\uFEFF' + [headers, ...rows.map(r => r.cells)].map(row => row.map(csvCell).join(',')).join('\r\n') };
+}
+
+function saveSettlement(report) {
+    if (!report.csv) return;
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([report.csv], { type: 'text/csv;charset=utf-8' }));
+    link.download = report.name + '导出.csv';
+    $('work-modal').append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+}
+
+// workbench.js
+function workMetrics(items) {
+    return items.map(([label, value]) => `<div><span>${label}</span><b>${escapeHTML(value)}</b></div>`).join('');
+}
+
+function debitTotal(groups) {
+    let cents = 0n;
+    for (const g of groups) {
+        if (!Number.isSafeInteger(g.cents) || g.orders.some(o => !o.amount)) return '待核对';
+        cents += BigInt(g.cents);
+    }
+    return '¥' + (cents / 100n) + '.' + String(cents % 100n).padStart(2, '0');
+}
+
+class Workbench {
+    constructor(app) {
+        this.app = app;
+        this.manager = app.manager;
+        this.ledger = new BatchLedger(this.manager);
+        this.mode = 'common';
+        this.reset();
+        bind({
+            'work-entry': () => this.ledger.current ? this.open() : this.append(),
+            'single-settlement': () => this.preview(this.singleOrders),
+            'work-tabs': e => {
+                const view = e.target.closest('[data-view]')?.dataset.view;
+                if (view) this.switchView(view);
+            },
+            'batch-append': () => this.append(),
+            'end-batch': () => this.end(),
+            'debit-groups': e => this.handleGroup(e),
+            'debit-all': () => this.confirmAll(),
+            'batch-format': e => {
+                const format = e.target.closest('[data-format]')?.dataset.format;
+                if (!format) return;
+                this.app.sharing.setFormat(format);
+                this.drawGroups();
+            },
+            'pay-modes': e => {
+                const mode = e.target.closest('[data-mode]')?.dataset.mode;
+                if (!mode) return;
+                this.mode = mode;
+                this.renderPay();
+                $('work-body').scrollTop = 0;
+            },
+            'copy-pay': () => this.copy(this.report.summary, '结账文案'),
+            'export-pay': () => saveSettlement(this.report),
+            'copy-team': () => this.copy(this.data.teamText, '团抽'),
+            'fill-pay': () => this.fillPay(),
+            'save-pay': () => this.savePay(),
+            'copy-batch-text': () => this.copy($('batch-text').value, $('batch-text-title').textContent),
+            'pay-results': e => {
+                const button = e.target.closest('[data-copy-row]');
+                if (button) return this.copy(this.report.rows[button.dataset.copyRow].line, '本条结账');
+            },
+            'bind-list': e => this.bindAccount(e),
+            'save-extra': async () => {
+                await this.ledger.setExtras(this.extraAccount, $('extra-note').value, $('extra-coin').value);
+                closeDialog();
+                this.drawGroups();
+            }
+        });
+        on('bind-search', 'input', () => this.drawMatches());
+        on('group-search', 'input', () => this.filterGroups());
+        on('work-modal', 'dismiss', () => {
+            this.data = this.report = this.previewOrders = this.groups = null;
+            $('debit-groups').replaceChildren();
+            $('pay-results').replaceChildren();
+        });
+        on('batch-text-modal', 'dismiss', () => { $('batch-text').value = ''; });
+        on('fill-modal', 'dismiss', () => $('fill-fields').replaceChildren());
+    }
+
+    reset() {
+        this.singles([]);
+        this.updateEntry();
+    }
+
+    singles(orders, paid = false) {
+        this.singleOrders = orders;
+        $('single-settlement').hidden = !orders.length;
+        $('single-settlement').textContent = (paid ? '上次结账' : '结账') + ' · ' + orders.length + ' 单';
+    }
+
+    updateEntry() {
+        const batch = this.ledger.current;
+        let status = '多单粘贴 · 按老板扣款 · 陪陪结账';
+        if (batch) {
+            try {
+                checkBatch(batch, this.manager);
+                const remaining = batch.orders.filter(o => o.paid === null).length;
+                status = `本批 ${batch.orders.length} 单 · ${remaining ? '待扣 ' + remaining + ' 单' : '已全部扣款'} · 继续处理`;
+            } catch { status = '分单数据异常，请核对历史记录'; }
+        }
+        $('work-status').textContent = status;
+    }
+
+    summary(orders) {
+        const groups = batchGroups({ orders, extras: {} }, this.manager);
+        const duplicates = repeatedOrders(orders, this.ledger.current?.orders);
+        const matches = groups.filter(g => g.account).length;
+        return `<div class="work-totals">${workMetrics([['识别订单', orders.length + ' 单'],
+            ['匹配老板', matches + ' 位'], ['总价合计', debitTotal(groups)]])}</div>
+            ${duplicates.length ? `<div class="warning">第 ${duplicates.join('、')} 单内容重复，加入前请核对。</div>` : ''}
+            ${this.ledger.current ? '<div class="warning">将加入当前批次，结账会一起重算。新开一批请先结束本批。</div>' : ''}
+            <div class="work-list">${groups.slice(0, 12).map(g => `<div class="extract-summary">
+                <div><strong>${escapeHTML(g.name)}</strong><small>${g.orders.length} 单 · ${escapeHTML(g.orders.map(o => o.projectType || '缺少类型').join('、'))}</small></div>
+                <div><b>${debitTotal([g])}</b><small class="${g.problem ? 'danger' : ''}">${escapeHTML(g.problem || '已匹配')}</small></div>
+            </div>`).join('')}</div>
+            ${groups.length > 12 ? '<p class="hint">仅预览前 12 组。进入分单后可查看和搜索全部订单。</p>' : ''}`;
+    }
+
+    append() { this.app.orders.open('', true, true); }
+
+    stage(parsed, includeProjects = false) {
+        const previous = this.ledger.current;
+        const orders = includeProjects ? this.singleOrders.concat(parsed) : parsed;
+        const duplicates = repeatedOrders(orders, previous?.orders);
+        const apply = async () => {
+            if (this.ledger.current !== previous || this.app.orders.parsed !== parsed) return;
+            await this.ledger.add(orders);
+            if (includeProjects) this.app.orders.clear();
+            closeDialog($('extract-order-modal'));
+            this.updateEntry();
+            this.open();
+            notify(`已加入 ${orders.length} 单，尚未扣款`);
+        };
+        const prompts = [];
+        if (includeProjects) prompts.push('将主页待扣项目和新单按原订单的老板分别处理，加入后清空主页项目。存单和兑换币请在分单中另填。');
+        if (duplicates.length) prompts.push(`第 ${duplicates.join('、')} 单与其他订单内容完全相同，可能重复计费。确认是不同的订单吗？`);
+        if (prompts.length) {
+            return confirmAction(prompts.join(' '), apply, { label: duplicates.length ? '保留并加入' : '转入分单' });
+        }
+        return apply();
+    }
+
+    end() {
+        const count = this.ledger.current.orders.filter(o => o.paid === null).length;
+        confirmAction(`${count ? '还有 ' + count + ' 单未扣。' : ''}结束后清除本批订单和回执，已扣余额和历史记录保持不变。`, async () => {
+            await this.ledger.save(null);
+            closeDialog();
+            this.updateEntry();
+            notify('本批已结束');
+        }, { label: '结束本批' });
+    }
+
+    preview(orders) {
+        if (!orders?.length || $('work-modal').open) return;
+        this.open(orders);
+    }
+
+    open(preview = null) {
+        this.previewOrders = preview;
+        $('group-search').value = '';
+        if (!preview) checkBatch(this.ledger.current, this.manager);
+        this.data = null;
+        $('work-tabs').hidden = $('end-batch').hidden = !!preview;
+        $('work-title').innerHTML = icon('wallet') + (preview ? '陪陪结账预览' : '分单结账');
+        this.switchView(preview ? 'pay' : 'debit');
+        openDialog('work-modal');
+    }
+
+    switchView(view) {
+        const pay = view === 'pay';
+        for (const button of $('work-tabs').children) button.setAttribute('aria-pressed', button.dataset.view === view);
+        $('debit-panel').hidden = $('debit-actions').hidden = pay;
+        $('pay-panel').hidden = $('pay-actions').hidden = !pay;
+        if (pay) this.renderPay();
+        else this.drawGroups();
+        $('work-body').scrollTop = 0;
+    }
+
+    drawGroups() {
+        const batch = this.ledger.current;
+        this.groups = batchGroups(batch, this.manager);
+        const pending = this.groups.filter(g => !g.receipt);
+        const image = this.app.sharing.format === 'image';
+        for (const button of $('batch-format').children) {
+            button.setAttribute('aria-pressed', button.dataset.format === this.app.sharing.format);
+        }
+        $('batch-totals').innerHTML = workMetrics([
+            ['本批订单', batch.orders.length + ' 单'], ['已生成', batch.receipts.length + ' 张'],
+            ['待扣合计', pending.some(g => g.orders.some(o => !o.isValid)) ? '待核对' : debitTotal(pending)]
+        ]);
+        $('debit-progress').textContent = pending.length ? '待处理 ' + pending.length + ' 组' : '本批已扣完';
+        const groups = $('debit-groups');
+        const expanded = new Set([...groups.querySelectorAll('details[open]')].map(el => el.dataset.key));
+        groups.innerHTML = this.groups.map((g, i) => {
+            const paid = Boolean(g.receipt);
+            const account = g.account;
+            const info = paid ? '已扣款 · 模板余额 ' + g.receipt.balance :
+                account ? '余额 ¥' + this.manager.formatMoney(account.remaining) +
+                (g.problem ? '' : ' → ¥' + this.manager.formatMoney(account.remaining - g.amount)) : '待匹配老板';
+            const action = image && !supportsPngCopy() ? '扣款并预览' : '复制并扣款';
+            const extras = [g.extras.note, g.extras.coin].filter(Boolean).map(escapeHTML).join(' · ');
+            return `<article class="debit-card ${paid ? 'is-paid' : ''}" data-group="${i}">
+                <div class="group-heading">
+                    <div><strong>${escapeHTML(g.name)}</strong><small>${escapeHTML(info)}</small></div>
+                    <b>${debitTotal([g])}</b>
+                </div>
+                <details data-key="${g.key}" ${expanded.has(g.key) || g.problem && !paid ? 'open' : ''}>
+                    <summary>${g.orders.length} 单 · ${escapeHTML(g.orders.map(o => o.projectType || '缺少类型').join('、'))}</summary>
+                    ${g.orders.map((o, j) => `<div class="order-line" data-order="${g.indices[j]}">
+                        <div><strong>第 ${g.indices[j] + 1} 单 · ${escapeHTML(o.bossName || '无姓名')} · ¥${o.amount ?? '—'}</strong>
+                        <small>${escapeHTML([o.peiwanNames.join(' '), o.duration, o.projectType, o.note].filter(Boolean).join(' · '))}</small></div>
+                        ${paid ? '' : `<button class="text" data-action="bind">${account ? '改选' : '匹配'}</button>
+                        <button class="text danger" data-action="remove">移除</button>`}
+                    </div>`).join('')}
+                </details>
+                ${g.problem ? `<div class="warning">${escapeHTML(g.problem)}</div>` : ''}
+                ${!paid && extras ? `<small>${extras}</small>` : ''}
+                <div class="debit-controls">${paid ?
+                    `<button data-action="text">看文字</button><button data-action="image">看图片</button>
+                    <button class="mint" data-action="copy">${icon('copy')}复制${image ? '图片' : '文字'}</button>` :
+                    account ? `<button data-action="extras">存单与兑换币</button>
+                    <button class="primary" data-action="debit" ${g.problem ? 'disabled' : ''} aria-label="${escapeHTML(g.name)} ${action}">${action}</button>` : ''}
+                </div>
+            </article>`;
+        }).join('');
+        $('group-search').hidden = this.groups.length <= 4;
+        if ($('group-search').hidden) $('group-search').value = '';
+        this.filterGroups();
+        this.updateEntry();
+    }
+
+    filterGroups() {
+        const term = normalizeOwner($('group-search').value).toLowerCase();
+        const cards = $('debit-groups').children;
+        let visible = 0;
+        this.groups.forEach((g, i) => {
+            const match = text => normalizeOwner(text).toLowerCase().includes(term);
+            const show = !term || match(g.name) || g.orders.some(o => match(o.bossName) || o.peiwanNames.some(match));
+            cards[i].hidden = !show;
+            if (show) visible++;
+        });
+        $('group-empty').hidden = visible !== 0;
+        const all = $('debit-all');
+        const pending = this.groups.filter(g => !g.receipt);
+        const blocked = pending.some(g => g.problem);
+        all.disabled = !term && blocked;
+        all.textContent = term ? '清除搜索 · 查看全部' : !pending.length ? '查看陪陪结账'
+            : blocked ? '请先核对待扣项' : '全部扣款 · ' + pending.length + ' 位';
+    }
+
+    async handleGroup(e) {
+        const button = e.target.closest('[data-action]');
+        if (!button || this.manager.busy) return;
+        const g = this.groups[Number(button.closest('[data-group]').dataset.group)];
+        const index = Number(button.closest('[data-order]')?.dataset.order);
+        switch (button.dataset.action) {
+            case 'bind':
+                this.bindIndex = index;
+                $('bind-order').textContent = '第 ' + (index + 1) + ' 单 · ' + (this.ledger.current.orders[index].bossName || '未填姓名');
+                $('bind-search').value = '';
+                this.drawMatches();
+                return openDialog('bind-modal', 'bind-search');
+            case 'remove':
+                return confirmAction('从本批移除第 ' + (index + 1) + ' 单？结账和团抽会一起重算。', async () => {
+                    await this.ledger.edit(index, null);
+                    this.data = null;
+                    this.updateEntry();
+                    if (this.ledger.current) this.drawGroups();
+                    else closeDialog();
+                }, { label: '移除订单' });
+            case 'extras':
+                this.extraAccount = g.account;
+                $('extra-title').textContent = g.name + ' · 本次模板';
+                $('extra-note').value = g.extras.note || '';
+                $('extra-coin').value = g.extras.coin || '';
+                return openDialog('extra-modal');
+            case 'debit':
+                return this.charge(g.key, this.ledger.current);
+            case 'image':
+                this.app.present(g.receipt);
+                return this.app.sharing.show();
+            case 'text':
+                return this.showText(formatCard(g.receipt), '扣卡文字');
+            case 'copy':
+                return this.copyReceipt(g.receipt);
+        }
+    }
+
+    drawMatches(limit = 30) {
+        const names = this.manager.searchBosses($('bind-search').value);
+        this.bindLimit = limit;
+        $('bind-list').innerHTML = names.slice(0, limit).map(name => `<button data-name="${escapeHTML(name)}">
+            <strong>${escapeHTML(name)}</strong><span>¥${this.manager.formatMoney(this.manager.bosses[name].remaining)}</span>
+            </button>`).join('') + (names.length > limit ? '<button data-more>加载更多</button>' : '')
+            || '<p>未找到老板。可先关闭面板，到老板管理中添加，再回到本批匹配。</p>';
+    }
+
+    async bindAccount(e) {
+        if (e.target.closest('[data-more]')) return this.drawMatches(this.bindLimit + 30);
+        const button = e.target.closest('[data-name]');
+        if (!button) return;
+        const account = this.manager.findBossByName(button.dataset.name);
+        await this.ledger.edit(this.bindIndex, account.id);
+        closeDialog();
+        this.drawGroups();
+    }
+
+    confirmAll() {
+        // Never charge hidden accounts from a filtered list.
+        if (normalizeOwner($('group-search').value)) {
+            $('group-search').value = '';
+            this.filterGroups();
+            $('work-body').scrollTop = 0;
+            return;
+        }
+        const batch = this.ledger.current;
+        const pending = this.groups.filter(g => !g.receipt);
+        if (!pending.length) return this.switchView('pay');
+        if (pending.some(g => g.problem)) return;
+        const details = pending.map(g => g.name + ' ¥' + g.amount.toFixed(2)).join('、');
+        confirmAction(`本次共扣 ${pending.length} 位老板 ${debitTotal(pending)}。${details}。确认后各生成一张模板，可逐张复制。`,
+            () => this.charge(null, batch), { label: '确认全部扣款' });
+    }
+
+    async charge(key, expected) {
+        if (this.manager.busy) return;
+        const image = this.app.sharing.format === 'image';
+        const pending = this.ledger.debit(key, expected);
+        const clipboard = key && this.manager.busy && (!image || supportsPngCopy())
+            ? prepareClipboard(image ? 'image/png' : 'text/plain') : null;
+        let receipts;
+        try { receipts = await pending; }
+        catch (error) {
+            clipboard?.cancel();
+            throw error;
+        }
+        this.app.directory.refresh();
+        this.drawGroups();
+        if (!key) return notify('已扣款，生成 ' + receipts.length + ' 张模板，可分别复制');
+        const [receipt] = receipts;
+        this.app.present(receipt);
+        await this.app.sharing.afterDebit(clipboard, image, receipt.name + ' ¥' + receipt.expense);
+    }
+
+    showText(text, title) {
+        $('batch-text-title').textContent = title;
+        $('batch-text').value = text;
+        openDialog('batch-text-modal');
+    }
+
+    async copyReceipt(receipt) {
+        this.app.present(receipt);
+        const sharing = this.app.sharing;
+        if (sharing.format === 'text') {
+            return this.copy(formatCard(receipt), receipt.name + ' 的文字');
+        }
+        const clipboard = supportsPngCopy() && prepareClipboard('image/png');
+        let ok = false;
+        if (clipboard) {
+            try { ok = await clipboard.finish(await sharing.image()); }
+            catch { clipboard.cancel(); }
+        }
+        if (ok) {
+            if (sharing.receipt === receipt) notify(receipt.name + ' 的图片已复制，未再次扣款');
+        } else if (sharing.receipt === receipt && dialogs.at(-1) === $('work-modal')) {
+            await sharing.show('已扣款，未能直接复制图片。');
+        }
+    }
+
+    async copy(text, what) {
+        if (!text) return false;
+        const origin = dialogs.at(-1);
+        const ok = await copyText(text);
+        if (origin !== dialogs.at(-1)) return ok;
+        if (!ok) {
+            if (origin === $('work-modal')) this.showText(text, what);
+            $('batch-text').focus();
+            $('batch-text').select();
+        }
+        notify(ok ? '已复制' + what : '复制失败，请长按选中的文字复制', !ok);
+        return ok;
+    }
+
+    fillPay() {
+        $('fill-fields').innerHTML = this.ledger.current.orders.map((o, i) => {
+            if (payUnits(o.payout) !== null && payUnits(o.team) !== null && !o.originalTerms) return '';
+            const input = (key, label) => {
+                if (payUnits((o.originalTerms || o)[key]) !== null) return '';
+                const value = payUnits(o[key]) === null ? '' : payText(payUnits(o[key]));
+                return `<label>${label}<input inputmode="decimal" data-index="${i}" data-key="${key}" value="${value}"></label>`;
+            };
+            return `<section><strong>第 ${i + 1} 单 · ${escapeHTML(o.bossName || o.projectType)}</strong>
+                <small>${escapeHTML(o.peiwanNames.join('、'))}</small>
+                <div class="row">${input('payout', '每人到手')}${input('team', '团抽')}</div></section>`;
+        }).join('');
+        openDialog('fill-modal');
+    }
+
+    async savePay() {
+        const batch = this.ledger.current;
+        const orders = batch.orders.slice();
+        for (const field of $('fill-fields').querySelectorAll('input')) {
+            const { index, key } = field.dataset;
+            const o = orders[index];
+            const value = numericField(field.value);
+            if (field.value.trim() && payUnits(value) === null) {
+                field.focus();
+                return notify('请输入非负金额，最多保留 6 位小数', true);
+            }
+            if (value !== o[key]) {
+                const originalTerms = o.originalTerms || { payout: o.payout, team: o.team };
+                orders[index] = { ...o, originalTerms, [key]: value };
+            }
+        }
+        await this.ledger.save({ ...batch, orders });
+        this.data = null;
+        closeDialog();
+        this.renderPay();
+        notify('已重算结账，老板余额未变');
+    }
+
+    renderPay() {
+        const orders = this.previewOrders || this.ledger.current.orders;
+        const data = this.data ||= settlementFor(orders);
+        const report = this.report = settlementReport(orders, data, this.mode);
+        const blocked = data.issues.length > 0;
+        for (const button of $('pay-modes').children) button.setAttribute('aria-pressed', button.dataset.mode === this.mode);
+        $('pay-totals').innerHTML = workMetrics([['订单', orders.length], ['陪陪', blocked ? '待核对' : data.people.length],
+            ['分组', blocked ? '—' : report.rows.length], ['到手合计', blocked ? '—' : '¥' + payText(data.pay)]]);
+        $('pay-description').textContent = (report.hint || (this.mode === 'common'
+            ? '按陪陪昵称跨单汇总。' : '按每笔订单列出参与人和单人到手。')) +
+            (this.previewOrders ? '仅预览所选订单。' : '含本批已扣及待扣订单。') + '不会发起转账。';
+        const warnings = [];
+        if (blocked) warnings.push(data.issues.join('，') + '。请核对原单，已暂停生成结账文案。');
+        if (data.unbalanced.length) warnings.push('第 ' + data.unbalanced.join('、') +
+            ' 单的到手小计、团抽和派抽之和与总价不符，请核对。仍按原单金额计算。');
+        $('pay-warning').hidden = !warnings.length;
+        $('pay-warning').textContent = warnings.join(' ');
+        const missing = orders.some(o => payUnits(o.payout) === null || payUnits(o.team) === null);
+        $('fill-pay').hidden = !!this.previewOrders || (!missing && !orders.some(o => o.originalTerms));
+        $('fill-pay').textContent = missing ? '补全到手与团抽' : '修改补填金额';
+        $('pay-results').innerHTML = report.rows.map((row, i) => `<article class="pay-card">
+            <div class="group-heading">
+                <strong>${escapeHTML(row.title)}</strong>
+                <b>¥${row.amount}</b>
+                <button data-copy-row="${i}" class="text" aria-label="复制第 ${i + 1} 项">${icon('copy')}</button>
+            </div>
+            <div class="pay-calc">${escapeHTML(row.detail)}</div>
+            <div class="pay-tags">${row.tags.map(t => `<span>${escapeHTML(t)}</span>`).join('')}</div>
+        </article>`).join('');
+        $('copy-pay').disabled = $('export-pay').disabled = blocked;
+        $('team-equation').textContent = data.teamText;
+        $('team-equation').classList.toggle('danger', !data.teamReady);
+        $('copy-team').disabled = !data.teamReady;
+    }
 }
 
 // orders.js
@@ -3278,6 +4520,7 @@ class Orders {
         this.app = app;
         this.manager = app.manager;
         this.pasteVersion = 0;
+        this.sourceOrders = new WeakMap();
         bind({
             'extract-order-btn': () => this.open(),
             'paste-template': () => {
@@ -3285,6 +4528,14 @@ class Orders {
                 return this.paste(true);
             },
             'paste-order-btn': () => this.paste(),
+            'append-order-btn': () => this.paste(false, true),
+            'preview-pay': () => this.app.work.preview(this.parsed),
+            'split-projects': () => this.app.work.stage(this.parsed, true),
+            'clear-extract': () => {
+                $('extract-order-input').value = '';
+                this.preview();
+                $('extract-order-input').focus();
+            },
             'apply-order-extract-btn': () => this.apply(),
             'clear-projects-btn': () => {
                 this.clear();
@@ -3293,7 +4544,7 @@ class Orders {
         });
         for (const id of ['boss-search', 'operation-project']) {
             on(id, 'paste', e => {
-                const text = e.clipboardData?.getData('text/plain');
+                const text = pastedOrders(e.clipboardData);
                 if (!text) return;
                 const identity = templateIdentity(text);
                 if (!identity.name && !identity.card && !this.manager.extractOrderInfo(text).isValid) return;
@@ -3301,6 +4552,16 @@ class Orders {
                 this.open(text, false);
             });
         }
+        on('extract-order-input', 'paste', e => {
+            const text = pastedOrders(e.clipboardData);
+            if (!text.trim()) return;
+            e.preventDefault();
+            const field = e.target;
+            const separator = field.selectionStart && !field.value.slice(0, field.selectionStart).endsWith('\n')
+                && orderFields(text).length ? '\n\n' : '';
+            field.setRangeText(separator + text, field.selectionStart, field.selectionEnd, 'end');
+            this.preview(true);
+        });
         on('extract-order-input', 'input', e => {
             // Never switch on a partially typed name or an unfinished IME composition.
             this.preview(!e.isComposing && (e.inputType === 'insertFromPaste' || e.data?.length > 1));
@@ -3308,6 +4569,8 @@ class Orders {
         on('extract-order-modal', 'dismiss', () => {
             this.pasteVersion++;
             this.result = null;
+            this.parsed = [];
+            this.forceBatch = false;
         });
         on('operation-amount', 'input', () => this.warn());
         on('vip-note', 'input', () => this.projectText());
@@ -3321,27 +4584,32 @@ class Orders {
         });
     }
 
-    open(text = '', focus = true) {
+    open(text = '', focus = true, forceBatch = false) {
+        this.forceBatch = forceBatch;
         $('extract-order-input').value = text;
         $('extract-order-modal').querySelector('details').open = false;
         openDialog('extract-order-modal', focus ? 'extract-order-input' : 'paste-order-btn');
         this.preview(Boolean(text), true);
     }
 
-    async paste(quick = false) {
+    async paste(quick = false, append = false) {
         const version = ++this.pasteVersion;
         let text;
         try {
-            text = await navigator.clipboard.readText();
+            text = await readOrderClipboard();
         } catch {
             if (version !== this.pasteVersion) return;
+            const field = $('extract-order-input');
+            if (append) field.setSelectionRange(field.value.length, field.value.length);
             notify('无法读取剪贴板，请手动粘贴', true);
             return $('extract-order-input').focus();
         }
         if (version !== this.pasteVersion) return;
-        $('extract-order-input').value = text;
+        if (!text.trim()) return notify('剪贴板里没有文字，已保留输入内容', true);
+        const field = $('extract-order-input');
+        field.value = append && field.value.trim() ? field.value.trimEnd() + '\n\n' + text.trim() : text;
+        field.scrollTop = append ? field.scrollHeight : 0;
         this.preview(true, quick);
-        if (!text.trim()) notify('剪贴板里没有文字，请粘贴文字模板', true);
     }
 
     pendingSwitch(owner) {
@@ -3361,19 +4629,45 @@ class Orders {
         const output = $('extract-auto-result');
         const button = $('apply-order-extract-btn');
         const identity = templateIdentity(text);
+        this.parsed = identity.card ? [] : readOrders(text, this.manager);
+        const multiple = this.parsed.length > 1;
+        const bad = this.parsed.find(o => o.problem);
+        const nested = $('work-modal').open;
+        const pending = this.manager.currentProjects.length;
+        $('split-projects').hidden = !pending || pending !== this.app.work.singleOrders.length ||
+            nested || !!bad || !this.parsed.some(o => o.isValid);
+        $('preview-pay').hidden = nested || !!bad || !this.parsed.some(o => o.peiwanNames.length || o.team !== null);
+        $('paste-order-btn').lastChild.textContent = text ? '替换' : '粘贴';
+        if (this.forceBatch && identity.card) {
+            this.result = null;
+            button.disabled = true;
+            button.textContent = '请粘贴订单';
+            output.hidden = false;
+            output.textContent = '粘贴内容含旧扣卡模板。请单独粘贴原始订单，避免重复计算。';
+            return;
+        }
+        if (!bad && (multiple || (this.forceBatch && this.parsed.length && !identity.card))) {
+            const ready = this.parsed.some(o => o.isValid || o.payout !== null || o.team !== null);
+            this.result = ready ? { batch: this.parsed } : null;
+            button.disabled = !ready;
+            button.textContent = this.manager.batch ? '追加到本批' : '进入分单';
+            output.hidden = false;
+            output.innerHTML = this.app.work.summary(this.parsed);
+            return;
+        }
         const { owner, error } = matchOwner(identity, this.manager);
-        const order = this.manager.extractOrderInfo(text);
+        const order = this.parsed[0] || this.manager.extractOrderInfo(text);
         // An old receipt can contain freeform project and note text that
         // looks like a second order. Never import money from a receipt.
         const valid = !identity.card && order.isValid;
-        this.result = error || (!valid && !owner) ? null : { owner, order: valid ? order : null };
+        this.result = error || bad || (!valid && !owner) ? null : { owner, order: valid ? order : null };
         button.disabled = !this.result;
-        button.textContent = '应用到消费';
+        button.textContent = this.forceBatch && !text ? (this.manager.batch ? '追加到本批' : '进入分单') : '应用到消费';
         output.hidden = !text;
         output.replaceChildren();
         if (!text) return;
-        if (error) {
-            output.textContent = error;
+        if (error || bad) {
+            output.textContent = bad?.problem || error;
             return;
         }
         if (auto && owner && !this.pendingSwitch(owner) && owner !== this.manager.currentBoss) {
@@ -3478,10 +4772,14 @@ class Orders {
 
     apply() {
         if (!this.result) return;
+        if (this.result.batch) return this.app.work.stage(this.result.batch);
         const { owner, order } = this.result;
         const current = this.manager.currentBoss;
         const manual = !this.manager.currentProjects.length && ($('operation-amount').value || $('operation-project').value);
         const warnings = [];
+        if (order && repeatedOrders([order], this.manager.batch?.orders).length) {
+            warnings.push('当前分单批次中已有内容相同的订单。请确认这是一笔新消费，避免重复扣款。');
+        }
         if (this.pendingSwitch(owner)) {
             warnings.push('从「' + current + '」切换到「' + owner + '」？待处理内容会保留，共同持卡人将按新老板更新。');
         }
@@ -3510,6 +4808,7 @@ class Orders {
             timestamp: new Date().toLocaleString('zh-CN')
         };
         this.manager.addProjectToCurrent(projectData);
+        this.sourceOrders.set(this.manager.currentProjects.at(-1), result);
         this.render(true);
         closeDialog();
         notify(`已${hasExistingProjects ? '添加到' : '创建'}多消费项目，当前共 ${this.manager.getCurrentProjectsCount()} 个项目${bossStatus}`);
@@ -3538,6 +4837,7 @@ class Orders {
 
     render(syncAmount = false) {
         const projects = this.manager.currentProjects;
+        this.app.work?.singles(projects.map(p => this.sourceOrders.get(p)).filter(Boolean));
         const total = this.manager.getCurrentProjectsTotal();
         if (syncAmount) $('operation-amount').value = total || '';
         this.warn();
@@ -3706,6 +5006,7 @@ class Backup {
         if (!el) return;
         const stats = this.manager.getDataStats();
         el.innerHTML = `导入会<strong>整体替换</strong>当前全部数据。当前共有 ${stats.bossCount} 位老板、${stats.recordCount} 条记录。`;
+        if (this.manager.batch) el.append('导入后会清除当前分单和回执，请先保存所需文案和图片。');
     }
 
     setImportValidateState(state, text) {
@@ -3827,6 +5128,9 @@ class Backup {
         }
         closeDialog();
         this.app.sharing.setReceipt(null);
+        this.app.work.reset();
+        this.app.orders.clear();
+        $('vip-note').value = $('exchange-coin').value = '';
         this.app.renderClub();
         $('boss-search').value = '';
         this.app.directory.refresh();
@@ -3860,6 +5164,7 @@ class ClubCardApp {
         this.directory = new Directory(this);
         this.orders = new Orders(this);
         this.sharing = new ReceiptSharing();
+        this.work = new Workbench(this);
         this.schemes = new SchemeEditor(m, () => this.orders.render());
         this.backup = new Backup(this);
         this.renderClub();
@@ -4060,7 +5365,9 @@ class ClubCardApp {
         this.generateCard();
         const pending = this.sharing.afterDebit(clipboard, image, result.message);
         $('vip-note').value = '';
+        const settled = this.work.singleOrders;
         this.orders.clear();
+        this.work.singles(settled, true);
         this.directory.refresh();
         await pending;
     }
@@ -4075,16 +5382,20 @@ class ClubCardApp {
                 ? this.manager.generateMultiProjectText(currentProjects)
                 : (manual ? '\n' + manual : '');
         }
-        const receipt = $('card-content');
         const data = makeReceipt({
             boss: bosses[currentBoss], clubName: config.clubName, mode,
             amountInput: $('operation-amount').value, vipNoteInput: $('vip-note').value,
             exchangeCoinInput: $('exchange-coin').value, projectText, now: new Date()
         });
+        this.present(data);
+    }
+
+    present(data) {
+        const receipt = $('card-content');
         receipt.textContent = formatCard(data);
         this.sharing.setReceipt(data);
         receipt.scrollTop = 0;
-        this.sharing.labelOwner(currentBoss);
+        this.sharing.labelOwner(this.manager.currentBoss);
         if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
             receipt.animate?.([{ opacity: 0.5, transform: 'translateY(3px)' }, { opacity: 1, transform: 'none' }], 190);
         }

@@ -1,0 +1,84 @@
+<dialog id="work-modal" aria-labelledby="work-title">
+    <header>
+        <h2 id="work-title">[icon:wallet]分单结账</h2>
+        <div class="row">
+            <button class="text" id="end-batch">结束本批</button>
+            <button data-close aria-label="关闭分单结账">[icon:close]</button>
+        </div>
+    </header>
+    <div class="choices" id="work-tabs" role="group" aria-label="本批订单">
+        <button data-view="debit" aria-pressed="true">[icon:card]老板扣卡</button>
+        <button data-view="pay" aria-pressed="false">[icon:coin]陪陪结账</button>
+    </div>
+    <div class="body" id="work-body">
+        <section id="debit-panel" aria-label="按老板扣款">
+            <div class="work-totals" id="batch-totals"></div>
+            <div class="title work-tools">
+                <strong id="debit-progress"></strong>
+                <div class="choices" id="batch-format" role="group" aria-label="单人扣款复制格式">
+                    <button data-format="text">[icon:copy]文字</button>
+                    <button data-format="image">[icon:picture]图片</button>
+                </div>
+            </div>
+            <input type="search" hidden id="group-search" placeholder="查找老板或陪陪" aria-label="查找本批老板或陪陪" autocomplete="off">
+            <p class="hint" id="group-empty" hidden>没有找到对应的订单。</p>
+            <div id="debit-groups" class="work-list"></div>
+            <p class="hint">单独扣款会复制该老板的模板。批量扣款后，请逐张复制。已扣记录不会重复计入。</p>
+        </section>
+        <section id="pay-panel" aria-label="查看并执行结账" hidden>
+            <div class="choices" id="pay-modes" role="group" aria-label="选择结账模式">
+                <button data-mode="common">常规结账</button>
+                <button data-mode="project">同项目结账</button>
+                <button data-mode="smart">智能结账</button>
+            </div>
+            <div class="work-totals" id="pay-totals"></div>
+            <p class="hint" id="pay-description"></p>
+            <div class="warning" id="pay-warning" hidden></div>
+            <button class="lavender" id="fill-pay" hidden>补全到手与团抽</button>
+            <div class="title work-tools"><h3>查看并执行结账</h3><button class="text" id="export-pay">[icon:download]导出 CSV</button></div>
+            <div id="pay-results" class="work-list"></div>
+        </section>
+    </div>
+    <footer id="debit-actions">
+        <button id="batch-append" class="lavender">[icon:plus]追加订单</button>
+        <button id="debit-all" class="primary"></button>
+    </footer>
+    <footer id="pay-actions" hidden>
+        <div class="title">
+            <div id="team-equation"></div>
+            <button class="text" id="copy-team">[icon:copy]复制团抽</button>
+        </div>
+        <button class="primary" id="copy-pay">[icon:copy]复制结账文案</button>
+    </footer>
+</dialog>
+
+<dialog id="fill-modal" aria-labelledby="fill-title">
+    <header><h2 id="fill-title">补全结账信息</h2><button data-close aria-label="关闭">[icon:close]</button></header>
+    <div class="body">
+        <p class="hint">可分次补填。没有团抽请填 0，留空表示未知。只更新结账计算，不会改动余额和扣卡模板。</p>
+        <div id="fill-fields" class="stack"></div>
+    </div>
+    <footer><button class="primary" id="save-pay">保存并重算</button><button data-close>取消</button></footer>
+</dialog>
+
+<dialog id="bind-modal" aria-labelledby="bind-title">
+    <header><h2 id="bind-title">匹配老板</h2><button data-close aria-label="关闭">[icon:close]</button></header>
+    <div class="body">
+        <label id="bind-order" for="bind-search"></label>
+        <input type="search" id="bind-search" autocomplete="off" placeholder="按姓名或拼音首字母搜索">
+        <div id="bind-list" class="work-list"></div>
+    </div>
+</dialog>
+<dialog id="extra-modal" aria-labelledby="extra-title">
+    <header><h2 id="extra-title">模板信息</h2><button data-close aria-label="关闭">[icon:close]</button></header>
+    <div class="body stack">
+        <div><label for="extra-note">VIP 存单</label><input id="extra-note" maxlength="1000" placeholder="只用于这位老板的本次模板"></div>
+        <div><label for="extra-coin">兑换币</label><input id="extra-coin" placeholder="如 100币"></div>
+    </div>
+    <footer><button id="save-extra" class="primary">保存模板信息</button><button data-close>取消</button></footer>
+</dialog>
+<dialog id="batch-text-modal" aria-labelledby="batch-text-title">
+    <header><h2 id="batch-text-title">扣卡文字</h2><button data-close aria-label="关闭">[icon:close]</button></header>
+    <div class="body"><textarea id="batch-text" rows="13" aria-labelledby="batch-text-title" readonly></textarea></div>
+    <footer><button id="copy-batch-text" class="primary">[icon:copy]复制文字</button><button data-close>完成</button></footer>
+</dialog>

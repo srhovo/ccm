@@ -111,10 +111,10 @@
     </footer>
 </dialog>
 <dialog id="extract-order-modal" aria-labelledby="extract-title">
-    <header><h2 id="extract-title">[icon:extract]识别订单与扣卡模板</h2><button data-close aria-label="关闭" id="close-extract-order-modal">[icon:close]</button></header>
+    <header><h2 id="extract-title">[icon:extract]提取订单</h2><button data-close aria-label="关闭" id="close-extract-order-modal">[icon:close]</button></header>
     <div class="body">
         <div class="title">
-            <details><summary>查看订单示例</summary>
+            <details><summary>示例</summary>
                 <pre>派单：沫沫
 陪陪：绛于 下雪 小阳 小帆 小橘 贝斯 孤豪
 老板：小帆
@@ -126,14 +126,20 @@
 到手：3.5
 备注：</pre>
             </details>
-            <button class="lavender" id="paste-order-btn">[icon:paste]一键粘贴</button>
+            <div class="row paste-tools">
+                <button class="text" id="clear-extract">清空</button>
+                <button class="lavender" id="paste-order-btn">[icon:paste]粘贴</button>
+                <button class="mint" id="append-order-btn">[icon:plus]追加粘贴</button>
+            </div>
         </div>
-        <textarea id="extract-order-input" aria-label="订单或扣卡模板" placeholder="粘贴订单、扣卡模板或「老板：姓名」…" rows="5" spellcheck="false"></textarea>
-        <p class="hint">粘贴后自动匹配老板。旧卡只选人，完整订单可添加消费项目。</p>
+        <textarea id="extract-order-input" aria-label="订单或扣卡模板" placeholder="可一次粘贴多笔订单，也可分次追加…" rows="5" spellcheck="false"></textarea>
+        <p class="hint">多单按老板分组。旧扣卡模板只用于选人。</p>
+        <button class="lavender" id="split-projects" hidden>连同主页待扣项目一起分单</button>
         <div id="extract-auto-result" aria-live="polite"></div>
     </div>
     <footer>
         <button class="primary" id="apply-order-extract-btn" disabled>应用到消费</button>
+        <button class="mint" id="preview-pay" hidden>看结账</button>
         <button data-close id="close-order-extract-btn">关闭</button>
     </footer>
 </dialog>

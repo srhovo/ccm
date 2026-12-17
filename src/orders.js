@@ -3,6 +3,7 @@ class Orders {
         this.app = app;
         this.manager = app.manager;
         this.pasteVersion = 0;
+        this.sourceOrders = new WeakMap();
         bind({
             'extract-order-btn': () => this.open(),
             'paste-template': () => {
@@ -10,6 +11,14 @@ class Orders {
                 return this.paste(true);
             },
             'paste-order-btn': () => this.paste(),
+            'append-order-btn': () => this.paste(false, true),
+            'preview-pay': () => this.app.work.preview(this.parsed),
+            'split-projects': () => this.app.work.stage(this.parsed, true),
+            'clear-extract': () => {
+                $('extract-order-input').value = '';
+                this.preview();
+                $('extract-order-input').focus();
+            },
             'apply-order-extract-btn': () => this.apply(),
             'clear-projects-btn': () => {
                 this.clear();
@@ -18,7 +27,7 @@ class Orders {
         });
         for (const id of ['boss-search', 'operation-project']) {
             on(id, 'paste', e => {
-                const text = e.clipboardData?.getData('text/plain');
+                const text = pastedOrders(e.clipboardData);
                 if (!text) return;
                 const identity = templateIdentity(text);
                 if (!identity.name && !identity.card && !this.manager.extractOrderInfo(text).isValid) return;
@@ -26,6 +35,16 @@ class Orders {
                 this.open(text, false);
             });
         }
+        on('extract-order-input', 'paste', e => {
+            const text = pastedOrders(e.clipboardData);
+            if (!text.trim()) return;
+            e.preventDefault();
+            const field = e.target;
+            const separator = field.selectionStart && !field.value.slice(0, field.selectionStart).endsWith('\n')
+                && orderFields(text).length ? '\n\n' : '';
+            field.setRangeText(separator + text, field.selectionStart, field.selectionEnd, 'end');
+            this.preview(true);
+        });
         on('extract-order-input', 'input', e => {
             // Never switch on a partially typed name or an unfinished IME composition.
             this.preview(!e.isComposing && (e.inputType === 'insertFromPaste' || e.data?.length > 1));
@@ -33,6 +52,8 @@ class Orders {
         on('extract-order-modal', 'dismiss', () => {
             this.pasteVersion++;
             this.result = null;
+            this.parsed = [];
+            this.forceBatch = false;
         });
         on('operation-amount', 'input', () => this.warn());
         on('vip-note', 'input', () => this.projectText());
@@ -46,27 +67,32 @@ class Orders {
         });
     }
 
-    open(text = '', focus = true) {
+    open(text = '', focus = true, forceBatch = false) {
+        this.forceBatch = forceBatch;
         $('extract-order-input').value = text;
         $('extract-order-modal').querySelector('details').open = false;
         openDialog('extract-order-modal', focus ? 'extract-order-input' : 'paste-order-btn');
         this.preview(Boolean(text), true);
     }
 
-    async paste(quick = false) {
+    async paste(quick = false, append = false) {
         const version = ++this.pasteVersion;
         let text;
         try {
-            text = await navigator.clipboard.readText();
+            text = await readOrderClipboard();
         } catch {
             if (version !== this.pasteVersion) return;
+            const field = $('extract-order-input');
+            if (append) field.setSelectionRange(field.value.length, field.value.length);
             notify('无法读取剪贴板，请手动粘贴', true);
             return $('extract-order-input').focus();
         }
         if (version !== this.pasteVersion) return;
-        $('extract-order-input').value = text;
+        if (!text.trim()) return notify('剪贴板里没有文字，已保留输入内容', true);
+        const field = $('extract-order-input');
+        field.value = append && field.value.trim() ? field.value.trimEnd() + '\n\n' + text.trim() : text;
+        field.scrollTop = append ? field.scrollHeight : 0;
         this.preview(true, quick);
-        if (!text.trim()) notify('剪贴板里没有文字，请粘贴文字模板', true);
     }
 
     pendingSwitch(owner) {
@@ -86,19 +112,45 @@ class Orders {
         const output = $('extract-auto-result');
         const button = $('apply-order-extract-btn');
         const identity = templateIdentity(text);
+        this.parsed = identity.card ? [] : readOrders(text, this.manager);
+        const multiple = this.parsed.length > 1;
+        const bad = this.parsed.find(o => o.problem);
+        const nested = $('work-modal').open;
+        const pending = this.manager.currentProjects.length;
+        $('split-projects').hidden = !pending || pending !== this.app.work.singleOrders.length ||
+            nested || !!bad || !this.parsed.some(o => o.isValid);
+        $('preview-pay').hidden = nested || !!bad || !this.parsed.some(o => o.peiwanNames.length || o.team !== null);
+        $('paste-order-btn').lastChild.textContent = text ? '替换' : '粘贴';
+        if (this.forceBatch && identity.card) {
+            this.result = null;
+            button.disabled = true;
+            button.textContent = '请粘贴订单';
+            output.hidden = false;
+            output.textContent = '粘贴内容含旧扣卡模板。请单独粘贴原始订单，避免重复计算。';
+            return;
+        }
+        if (!bad && (multiple || (this.forceBatch && this.parsed.length && !identity.card))) {
+            const ready = this.parsed.some(o => o.isValid || o.payout !== null || o.team !== null);
+            this.result = ready ? { batch: this.parsed } : null;
+            button.disabled = !ready;
+            button.textContent = this.manager.batch ? '追加到本批' : '进入分单';
+            output.hidden = false;
+            output.innerHTML = this.app.work.summary(this.parsed);
+            return;
+        }
         const { owner, error } = matchOwner(identity, this.manager);
-        const order = this.manager.extractOrderInfo(text);
+        const order = this.parsed[0] || this.manager.extractOrderInfo(text);
         // An old receipt can contain freeform project and note text that
         // looks like a second order. Never import money from a receipt.
         const valid = !identity.card && order.isValid;
-        this.result = error || (!valid && !owner) ? null : { owner, order: valid ? order : null };
+        this.result = error || bad || (!valid && !owner) ? null : { owner, order: valid ? order : null };
         button.disabled = !this.result;
-        button.textContent = '应用到消费';
+        button.textContent = this.forceBatch && !text ? (this.manager.batch ? '追加到本批' : '进入分单') : '应用到消费';
         output.hidden = !text;
         output.replaceChildren();
         if (!text) return;
-        if (error) {
-            output.textContent = error;
+        if (error || bad) {
+            output.textContent = bad?.problem || error;
             return;
         }
         if (auto && owner && !this.pendingSwitch(owner) && owner !== this.manager.currentBoss) {
@@ -203,10 +255,14 @@ class Orders {
 
     apply() {
         if (!this.result) return;
+        if (this.result.batch) return this.app.work.stage(this.result.batch);
         const { owner, order } = this.result;
         const current = this.manager.currentBoss;
         const manual = !this.manager.currentProjects.length && ($('operation-amount').value || $('operation-project').value);
         const warnings = [];
+        if (order && repeatedOrders([order], this.manager.batch?.orders).length) {
+            warnings.push('当前分单批次中已有内容相同的订单。请确认这是一笔新消费，避免重复扣款。');
+        }
         if (this.pendingSwitch(owner)) {
             warnings.push('从「' + current + '」切换到「' + owner + '」？待处理内容会保留，共同持卡人将按新老板更新。');
         }
@@ -235,6 +291,7 @@ class Orders {
             timestamp: new Date().toLocaleString('zh-CN')
         };
         this.manager.addProjectToCurrent(projectData);
+        this.sourceOrders.set(this.manager.currentProjects.at(-1), result);
         this.render(true);
         closeDialog();
         notify(`已${hasExistingProjects ? '添加到' : '创建'}多消费项目，当前共 ${this.manager.getCurrentProjectsCount()} 个项目${bossStatus}`);
@@ -263,6 +320,7 @@ class Orders {
 
     render(syncAmount = false) {
         const projects = this.manager.currentProjects;
+        this.app.work?.singles(projects.map(p => this.sourceOrders.get(p)).filter(Boolean));
         const total = this.manager.getCurrentProjectsTotal();
         if (syncAmount) $('operation-amount').value = total || '';
         this.warn();

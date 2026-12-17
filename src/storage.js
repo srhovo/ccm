@@ -102,6 +102,16 @@ class LedgerStore {
                     !Array.isArray(head.config.separatorSettings?.separatorSchemes)) throw inconsistent();
                 const bosses = Object.create(null);
                 const ids = new Set();
+                const state = { head, bosses };
+                read(s.meta.get('orderBatch'), batch => {
+                    // A missing or stale draft must not look like a fresh
+                    // batch. Keep the ledger and its export accessible.
+                    if (batch === undefined && head.batchRevision === undefined) state.batch = null;
+                    else state.batch = batch && batch.revision === head.batchRevision &&
+                        validIndex(batch.revision) && batch.revision <= head.version &&
+                        batch.orders?.length === head.batchSize && batch.receipts?.length === head.receiptCount
+                        ? batch : { damaged: true };
+                });
                 let total = 0;
                 if (head.deleted) {
                     validateRow(head.deleted);
@@ -117,7 +127,7 @@ class LedgerStore {
                         total += row.count;
                     }
                     if (total !== head.recordCount) throw inconsistent();
-                    done({ head, bosses });
+                    done(state);
                 });
                 read(s.records.count(), n => {
                     if (n !== head.recordCount + (head.deleted?.count || 0)) throw inconsistent();
@@ -135,6 +145,12 @@ class LedgerStore {
                 if (version === 0 ? current !== undefined : current?.version !== version) throw conflict();
                 if (!current && change.type !== 'replace') throw inconsistent();
                 const head = { ...current, version: version + 1, savedAt: new Date().toISOString() };
+                const clearBatch = () => {
+                    delete head.batchRevision;
+                    delete head.batchSize;
+                    delete head.receiptCount;
+                    s.meta.delete('orderBatch');
+                };
                 let row;
                 switch (change.type) {
                     case 'replace': {
@@ -158,7 +174,41 @@ class LedgerStore {
                             head.bossCount++;
                             head.recordCount += account.count;
                         }
-                        done({ head, bosses: directory });
+                        clearBatch();
+                        done({ head, bosses: directory, batch: null });
+                        break;
+                    }
+                    case 'batch': {
+                        // A batch revision, its receipts and every corresponding
+                        // debit share one commit, including the all-boss action.
+                        const rows = [];
+                        const ids = new Set();
+                        for (const { old, record } of change.debits) {
+                            if (ids.has(old.id) || record.before !== old.remaining || record.after < 0 ||
+                                record.amount <= 0 || !Number.isFinite(record.amount) ||
+                                Math.round(record.before * 100) - Math.round(record.amount * 100) !==
+                                Math.round(record.after * 100)) throw inconsistent();
+                            ids.add(old.id);
+                            const row = { ...old, remaining: record.after, updatedAt: head.savedAt, count: old.count + 1 };
+                            validateRow(row);
+                            read(s.accounts.get(old.name), stored => {
+                                if (stored?.id !== old.id || stored.count !== old.count || stored.remaining !== record.before) {
+                                    throw conflict();
+                                }
+                            });
+                            s.accounts.put(row, old.name);
+                            s.records.add(record, [old.id, old.count]);
+                            head.recordCount++;
+                            rows.push(row);
+                        }
+                        const batch = change.batch && { ...change.batch, revision: head.version };
+                        if (batch) {
+                            head.batchRevision = head.version;
+                            head.batchSize = batch.orders.length;
+                            head.receiptCount = batch.receipts.length;
+                            s.meta.put(batch, 'orderBatch');
+                        } else clearBatch();
+                        done({ head, rows, batch });
                         break;
                     }
                     case 'config':
@@ -202,7 +252,7 @@ class LedgerStore {
                     default: throw inconsistent();
                 }
                 s.meta.put(head, 'head');
-                if (change.type !== 'replace') done({ head, row });
+                if (change.type !== 'replace' && change.type !== 'batch') done({ head, row });
             });
         });
     }

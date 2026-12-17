@@ -1,38 +1,56 @@
+function templateKey(value) {
+    return value.normalize('NFKC')
+        .replace(/[\s\u200B\uFEFF]/gu, '').replace(/^[^\p{L}\p{N}]+/u, '').replace(/[】\]]$/, '');
+}
+
 // Read only explicit owner fields. Keep the raw value for exact lookup, including
 // stylised letters, internal spaces, emoji joiners and literal @ in stored names.
 function templateIdentity(text) {
     const names = new Set();
     let card = false;
     let prices = 0;
-    for (const line of text.split(/\r\n?|\n/)) {
+    for (const line of text.split(/\r\n?|\n|\u2028|\u2029/)) {
         const colon = line.search(/[:：]/);
         if (colon < 0) continue;
-        const key = line.slice(0, colon).normalize('NFKC')
-            .replace(/[\s\u200B\uFEFF]/gu, '').replace(/^[^\p{L}\p{N}]+/u, '').replace(/[】\]]$/, '');
+        const key = templateKey(line.slice(0, colon));
         const member = /^(?:尊贵的|感谢)?VIP会员(?:姓名|昵称)?$/i.test(key);
-        if (key === '总价') prices++;
+        if (key === '总价' || key === '总额') prices++;
         if (member || /^(?:VIP总充值|剩余金额|本次消费|本次充值)$/i.test(key)) card = true;
-        if (!member && !/^老板(?:姓名|昵称|名)?$/.test(key)) continue;
+        if (!member && key !== '客户' && !/^老板(?:姓名|昵称|名)?$/.test(key)) continue;
         const name = line.slice(colon + 1).trim();
         if (name) names.add(name);
     }
     return { name: names.values().next().value || '', card, conflict: names.size > 1 || prices > 1 };
 }
 
+const ownerIndexes = new WeakMap();
+const normalizeOwner = value => value.normalize('NFKC').replace(/[\u200B\uFEFF]/g, '')
+    .replace(/^@\s*/, '').trim().replace(/\s+/g, ' ');
+
+// Account rows are replaced after a successful transaction. Reuse lookups
+// across the order list and while typing, never across ledger revisions.
+function ownerIndex(manager) {
+    const cached = ownerIndexes.get(manager);
+    if (cached && cached.head === manager.head) return cached;
+    const ids = new Map(), names = new Map();
+    for (const row of Object.values(manager.bosses)) {
+        ids.set(row.id, row);
+        const key = normalizeOwner(row.name);
+        names.set(key, names.has(key) ? null : row.name);
+    }
+    const index = { head: manager.head, ids, names };
+    ownerIndexes.set(manager, index);
+    return index;
+}
+
 function matchOwner(identity, manager) {
     const { name, conflict } = identity;
-    if (conflict) return { error: '识别到不同的老板姓名或多笔订单，请一次粘贴一份模板。' };
+    if (conflict) return { error: '姓名或金额有冲突，请核对每笔订单的字段。' };
     if (!name) return {};
     if (manager.findBossByName(name)) return { owner: name };
-    const normalize = value => value.normalize('NFKC').replace(/[\u200B\uFEFF]/g, '')
-        .replace(/^@\s*/, '').trim().replace(/\s+/g, ' ');
-    const key = normalize(name);
+    const key = normalizeOwner(name);
     if (!key) return {};
-    let owner;
-    for (const candidate of Object.keys(manager.bosses)) {
-        if (normalize(candidate) !== key) continue;
-        if (owner) return { error: '多个老板的名字写法相近，请按老板库中的完整姓名修改后再试。' };
-        owner = candidate;
-    }
+    const owner = ownerIndex(manager).names.get(key);
+    if (owner === null) return { error: '多个老板的名字写法相近，请按老板库中的完整姓名修改后再试。' };
     return { owner };
 }
