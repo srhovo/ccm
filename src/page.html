@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f7f6fc">
-<title>老板扣卡管理系统</title>
+<title>老板扣卡管理系统 · 分单扣款与订单整理计算器</title>
 <style>
 {{styles}}</style>
 </head>
@@ -80,13 +80,6 @@
                 <h2><span class="badge mint">[icon:wallet]</span>消费与充值</h2>
                 <button class="text" id="view-history-btn">[icon:history]查看历史</button>
             </div>
-            <div class="work-banner">
-                <button id="work-entry" aria-haspopup="dialog">
-                    <span class="badge lavender">[icon:extract]</span>
-                    <span>分单结账<small id="work-status">多单粘贴 · 按老板扣款 · 陪陪结账</small></span>[icon:down]
-                </button>
-                <button class="text" id="single-settlement" hidden>单笔结账</button>
-            </div>
             <div class="field">
                 <label for="operation-amount">金额</label>
                 <div class="row">
@@ -96,10 +89,13 @@
                 <p class="warning" id="amount-warning" hidden></p>
             </div>
             <div class="field">
-                <label for="operation-project">消费项目</label>
+                <div class="title project-heading">
+                    <label for="operation-project">消费项目</label>
+                    <button class="text" id="extract-order-btn" aria-haspopup="dialog">[icon:extract]提取订单</button>
+                </div>
                 <div class="row">
-                    <input id="operation-project" placeholder="输入项目或粘贴订单">
-                    <button class="lavender" id="extract-order-btn" aria-haspopup="dialog">[icon:extract]提取订单</button>
+                    <textarea id="operation-project" rows="1" placeholder="输入项目或粘贴多单" autocomplete="off" spellcheck="false"></textarea>
+                    <button class="lavender" id="project-paste">[icon:paste]追加粘贴</button>
                 </div>
                 <div id="multi-project-container" hidden>
                     <div class="title"><strong id="project-summary"></strong><button id="clear-projects-btn" class="text danger">清空</button></div>
@@ -108,6 +104,35 @@
                     <div class="title">项目合计<strong id="multi-project-total"></strong></div>
                 </div>
             </div>
+            <section class="work-banner" aria-label="按老板分单">
+                <div class="title">
+                    <button id="work-entry" aria-haspopup="dialog">
+                        <span class="badge lavender">[icon:card]</span>
+                        <span>分单扣款<small id="work-status">粘贴订单后按老板分别扣款</small></span>[icon:down]
+                    </button>
+                    <button class="text" id="home-end" hidden>结束本批</button>
+                </div>
+                <div id="home-output"></div>
+                <div id="home-debits"></div>
+                <button id="home-more" class="text" hidden></button>
+                <small id="home-note" hidden>点老板名可核对项目、单独设置存单与兑换币</small>
+            </section>
+            <section id="calculator" aria-label="订单整理计算器">
+                <div class="title">
+                    <h3>[icon:coin]订单整理计算器</h3>
+                    <button id="home-pay" class="text" aria-haspopup="dialog">查看并执行结账</button>
+                </div>
+                <div id="home-modes" role="group" aria-label="选择结账模式">
+                    <button data-calculator="common">常规结账</button>
+                    <button data-calculator="project">同项目结账</button>
+                    <button data-calculator="smart">智能结账</button>
+                </div>
+                <div class="title">
+                    <small id="home-pay-info">粘贴后自动汇总陪陪到手与团抽</small>
+                    <button class="text" id="home-team" hidden>[icon:copy]复制团抽</button>
+                </div>
+                <button class="text" id="single-settlement" hidden>单笔结账</button>
+            </section>
             <div class="pair">
                 <div class="field">
                     <label for="co-holder">共同持卡人</label>
@@ -123,15 +148,16 @@
                 <input id="vip-note" placeholder="填写存单备注" aria-describedby="sweet-hint">
                 <p class="hint" id="sweet-hint">[icon:info]提取时备注含“甜蜜”，项目会加上“甜蜜”前缀</p>
             </div>
-            <div class="format-row">
+            <div class="format-row" id="output-choice">
                 <span>扣款后输出</span>
                 <div id="copy-format" class="choices" role="group" aria-label="扣款输出格式">
                     <button id="format-text" data-format="text" aria-pressed="true">[icon:copy]文字</button>
                     <button id="format-image" data-format="image" aria-pressed="false">[icon:picture]图片</button>
                 </div>
             </div>
-            <div class="action-row">
+            <div class="action-row" id="manual-actions">
                 <button class="primary" id="copy-and-consume-btn">[icon:copy]复制并扣款</button>
+                <button class="lavender" id="show-batch" hidden>分单详情</button>
                 <button id="update-info-btn">更新信息</button>
                 <button class="text danger" id="clear-all-inputs-btn">[icon:clear]全部清除</button>
             </div>
@@ -183,7 +209,7 @@
 </main>
 <footer class="frame" hidden>
     <span id="storage-state"><i></i>本机账本</span>
-    <span>定制联系 srhovo</span>
+    <span>分单版 2026.12.22 · 定制联系 srhovo</span>
 </footer>
 {{dialogs}}
 <div id="status-bar" role="status" aria-live="polite" aria-atomic="true" hidden></div>

@@ -88,6 +88,7 @@ class ClubCardApp {
         state.classList.remove('danger');
         state.innerHTML = '<i></i>本机账本 · 已保存';
         if (this.manager.markerUnavailable) state.textContent = '已保存到数据库，浏览器限制了迁移标记写入';
+        this.work?.home.render();
     }
 
     watchWrites() {
@@ -112,6 +113,8 @@ class ClubCardApp {
         for (const name of ['click', 'submit', 'beforeinput', 'keydown', 'cancel', 'paste', 'drop']) {
             document.addEventListener(name, e => {
                 if (!frozen) return;
+                if (this.orders.savingPaste && e.target === $('operation-project') &&
+                    (name === 'paste' || (name === 'keydown' && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v'))) return;
                 e.preventDefault();
                 e.stopImmediatePropagation();
             }, true);
@@ -198,6 +201,10 @@ class ClubCardApp {
 
     async copyAndConsume() {
         if (this.manager.busy) return;
+        if (this.orders.wrongAccount()) return notify('订单与选中老板不符，已停止扣款。请选回原老板或进入分单核对。', true);
+        if (this.manager.batch && !$('operation-amount').value && !$('operation-project').value && !this.manager.currentProjects.length) {
+            return this.work.open();
+        }
         const debit = this.manager.consume({
             amount: $('operation-amount').value,
             project: $('operation-project').value,

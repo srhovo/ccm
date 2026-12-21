@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { Script } from 'node:vm';
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 const src = name => read('./src/' + name);
-const modules = ['storage', 'data', 'manager', 'receipt', 'scenery', 'poster', 'ui', 'sharing', 'directory', 'schemes', 'matching', 'order-reader', 'batch', 'settlement', 'workbench', 'orders', 'backup', 'app'];
+const modules = ['storage', 'data', 'manager', 'receipt', 'scenery', 'poster', 'ui', 'sharing', 'directory', 'schemes', 'matching', 'order-reader', 'batch', 'settlement', 'order-panel', 'workbench', 'orders', 'backup', 'app'];
 const script = ["'use strict';", ...modules.map(name => '// ' + name + '.js\n' + src(name + '.js'))].join('\n');
 new Script(script);
 const styles = ['base', 'workspace', 'dialogs', 'responsive', 'workbench'].map(name => src(name + '.css')).join('\n');

@@ -1,26 +1,6 @@
 const { run, assert } = require('./helpers.cjs');
 const { readFileSync } = require('node:fs');
-const pairs = `派单：小逸
-陪陪：下雪 小澈
-老板：嘟嘟
-类型：手瓦
-时长：1h40min
-总价：132
-团抽：6.6
-派抽：26.4
-到手：49.5
-备注：88折
-
-派单：小逸
-陪陪：下雪 日记
-老板：小1
-类型：手瓦
-时长：2h
-总价：158.4
-团抽：7.92
-派抽：31.68
-到手：59.4
-备注：88折`;
+const pairs = require('./orders-fixture.cjs');
 
 const [first, second] = pairs.split('\n\n');
 
@@ -338,7 +318,8 @@ async function scaleAndContinuity(open) {
     await p.click('#apply-order-extract-btn');
     await p.click('#extract-order-btn');
     await p.fill('#extract-order-input', second);
-    await p.click('#split-projects');
+    assert.equal(await p.innerText('#apply-order-extract-btn'), '一起分单');
+    await p.click('#apply-order-extract-btn');
     await p.click('#confirm-yes-btn');
     await p.waitForSelector('#work-modal[open]');
     assert.equal(await p.inputValue('#operation-amount'), '');
@@ -353,7 +334,9 @@ async function scaleAndContinuity(open) {
         }
         await app.work.ledger.add(readOrders(lines.join('\n'), m));
     });
-    await p.click('#work-entry');
+    assert.equal(await p.locator('.home-group').count(), 4);
+    assert.match(await p.innerText('#home-more'), /57 组/);
+    await p.click('#home-more');
     await p.fill('#group-search', '陪53');
     await layout(p);
     assert.equal(await p.locator('.debit-card:visible').count(), 1);

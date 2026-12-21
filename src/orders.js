@@ -3,17 +3,19 @@ class Orders {
         this.app = app;
         this.manager = app.manager;
         this.pasteVersion = 0;
+        this.pasteQueue = [];
         this.sourceOrders = new WeakMap();
         bind({
             'extract-order-btn': () => this.open(),
+            'project-paste': () => this.pasteProject(),
             'paste-template': () => {
                 this.open('', false);
                 return this.paste(true);
             },
             'paste-order-btn': () => this.paste(),
             'append-order-btn': () => this.paste(false, true),
-            'preview-pay': () => this.app.work.preview(this.parsed),
-            'split-projects': () => this.app.work.stage(this.parsed, true),
+            'preview-pay': () => this.previewPay(),
+            'split-projects': () => this.app.work.stage(this.parsed, { includeProjects: true }),
             'clear-extract': () => {
                 $('extract-order-input').value = '';
                 this.preview();
@@ -30,11 +32,33 @@ class Orders {
                 const text = pastedOrders(e.clipboardData);
                 if (!text) return;
                 const identity = templateIdentity(text);
-                if (!identity.name && !identity.card && !this.manager.extractOrderInfo(text).isValid) return;
+                const parsed = identity.card ? [] : readOrders(text, this.manager);
+                if (!identity.name && !identity.card && !parsed.some(o => o.isValid || o.payout !== null || o.team !== null)) return;
                 e.preventDefault();
+                if (id === 'operation-project') return this.receiveProject(text, parsed);
                 this.open(text, false);
             });
         }
+        // Some mobile webviews expose the inserted text only on input.
+        // Keep line breaks until order detection has run, and restore any
+        // manual draft before handing the new orders to the same paste path.
+        on('operation-project', 'beforeinput', e => {
+            this.beforeProject = e.target.value;
+        });
+        on('operation-project', 'input', e => {
+            this.pasteVersion++;
+            const prior = this.beforeProject;
+            this.beforeProject = undefined;
+            if (e.isComposing) return;
+            const text = e.data?.includes('\n') ? e.data : e.target.value;
+            if (!text.includes('\n')) return;
+            const orders = readOrders(text, this.manager);
+            if (orders.some(o => o.isValid || o.payout !== null || o.team !== null) || templateIdentity(text).card) {
+                e.target.value = prior || '';
+                return this.receiveProject(text, orders);
+            }
+            e.target.value = e.target.value.replace(/[\r\n]/g, '');
+        });
         on('extract-order-input', 'paste', e => {
             const text = pastedOrders(e.clipboardData);
             if (!text.trim()) return;
@@ -65,6 +89,82 @@ class Orders {
             this.render(true);
             notify('已删除消费项目，剩余 ' + projects.length + ' 个项目');
         });
+    }
+
+    async pasteProject() {
+        const version = ++this.pasteVersion;
+        const before = $('operation-project').value;
+        const head = this.manager.head;
+        const current = () => this.pasteVersion === version && !dialogs.length &&
+            this.manager.head === head && !$('extract-order-modal').open && $('operation-project').value === before;
+        let text;
+        try { text = await readOrderClipboard(); }
+        catch {
+            if (!current()) return;
+            this.open('', true, true);
+            return notify('请在文本框里长按粘贴，将追加到本批', true);
+        }
+        if (!current()) return;
+        if (!text.trim()) return notify('剪贴板里没有订单，已保留原有内容', true);
+        return this.receiveProject(text);
+    }
+
+    receiveProject(text, parsed) {
+        this.pasteVersion++;
+        if (this.savingPaste) {
+            this.pasteQueue.push(text);
+            return;
+        }
+        if (templateIdentity(text).card) return this.open(text, false);
+        parsed ||= readOrders(text, this.manager);
+        // Keep the field ready for the next paste. Manual inputs and
+        // incomplete templates go through review before any change.
+        if (!parsed.length || parsed.some(o => !o.isValid) || this.manager.currentProjects.length ||
+            $('operation-project').value.trim() || $('operation-amount').value) {
+            return this.open(text, false, parsed.some(o => o.isValid || o.payout !== null || o.team !== null));
+        }
+        return this.app.work.stage(parsed, { pastedText: text });
+    }
+
+    async savePasted(orders, text) {
+        const first = !this.manager.batch;
+        this.savingPaste = true;
+        try {
+            await this.app.work.ledger.add(orders);
+        } catch (error) {
+            this.open([text, ...this.pasteQueue.splice(0)].join('\n\n'), false, true);
+            throw error;
+        } finally {
+            this.savingPaste = false;
+        }
+        const owner = ownerIndex(this.manager).ids.get(orders[0].accountId)?.name;
+        if (first && owner && orders.every(o => o.accountId === orders[0].accountId) && !this.pendingSwitch(owner)) {
+            this.app.selectBoss(owner);
+        }
+        notify(`已追加 ${orders.length} 单 · 本批 ${this.manager.batch.orders.length} 单，尚未扣款`);
+        if (this.pasteQueue.length) return this.receiveProject(this.pasteQueue.splice(0).join('\n\n'));
+        const inputTop = $('operation-project').getBoundingClientRect().top;
+        const bottom = $('calculator').getBoundingClientRect().bottom;
+        const height = window.visualViewport?.height || innerHeight;
+        if (bottom > height && inputTop > 64) window.scrollBy(0, Math.min(inputTop - 64, bottom - height + 12));
+    }
+
+    wrongAccount() {
+        const id = this.manager.bosses[this.manager.currentBoss]?.id;
+        return this.manager.currentProjects.some(p => {
+            const source = this.sourceOrders.get(p);
+            return source?.accountId != null && source.accountId !== id;
+        });
+    }
+
+    previewPay() {
+        const orders = this.result?.batch ? [
+            ...(this.manager.batch?.orders || []),
+            ...(this.result.includeProjects ? this.app.work.singleOrders : []),
+            ...this.parsed
+        ] : this.result?.order && this.manager.currentProjects.length
+            ? this.app.work.singleOrders.concat(this.parsed) : this.parsed;
+        this.app.work.preview(orders);
     }
 
     open(text = '', focus = true, forceBatch = false) {
@@ -117,8 +217,13 @@ class Orders {
         const bad = this.parsed.find(o => o.problem);
         const nested = $('work-modal').open;
         const pending = this.manager.currentProjects.length;
-        $('split-projects').hidden = !pending || pending !== this.app.work.singleOrders.length ||
-            nested || !!bad || !this.parsed.some(o => o.isValid);
+        const canMove = !!pending && pending === this.app.work.singleOrders.length;
+        const incoming = this.parsed[0];
+        const different = canMove && incoming?.isValid && (this.wrongAccount() ||
+            (incoming.bossName && this.app.work.singleOrders.some(o => o.accountId !== incoming.accountId)));
+        const unbound = incoming?.isValid && incoming.bossName && !incoming.accountId && !incoming.ambiguous;
+        const batch = this.forceBatch || multiple || different || unbound || !!this.manager.batch;
+        $('split-projects').hidden = batch || !canMove || nested || !!bad || !incoming?.isValid;
         $('preview-pay').hidden = nested || !!bad || !this.parsed.some(o => o.peiwanNames.length || o.team !== null);
         $('paste-order-btn').lastChild.textContent = text ? '替换' : '粘贴';
         if (this.forceBatch && identity.card) {
@@ -129,13 +234,17 @@ class Orders {
             output.textContent = '粘贴内容含旧扣卡模板。请单独粘贴原始订单，避免重复计算。';
             return;
         }
-        if (!bad && (multiple || (this.forceBatch && this.parsed.length && !identity.card))) {
-            const ready = this.parsed.some(o => o.isValid || o.payout !== null || o.team !== null);
-            this.result = ready ? { batch: this.parsed } : null;
+        const ready = this.parsed.some(o => o.isValid || o.payout !== null || o.team !== null);
+        if (!bad && batch && this.parsed.length && (this.forceBatch || multiple || ready)) {
+            this.result = ready ? { batch: this.parsed, includeProjects: canMove } : null;
             button.disabled = !ready;
-            button.textContent = this.manager.batch ? '追加到本批' : '进入分单';
+            button.textContent = canMove ? '一起分单' : this.manager.batch ? '追加到本批' : '进入分单';
             output.hidden = false;
-            output.innerHTML = this.app.work.summary(this.parsed);
+            const all = canMove ? this.app.work.singleOrders.concat(this.parsed) : this.parsed;
+            const message = canMove ? `含主页待扣 ${pending} 单，将按原订单的老板分别扣款。` :
+                unbound ? '未匹配到老板，进入分单后请手动匹配。' :
+                !pending && ($('operation-project').value || $('operation-amount').value) ? '保留主页手填内容，本次只加入粘贴的订单。' : '';
+            output.innerHTML = (message ? `<p class="warning">${message}</p>` : '') + this.app.work.summary(all);
             return;
         }
         const { owner, error } = matchOwner(identity, this.manager);
@@ -194,7 +303,7 @@ class Orders {
         const warnings = [];
         const current = this.manager.currentBoss;
         if (this.manager.currentProjects.length && bossMatch && current && bossMatch !== current) {
-            warnings.push(`当前还有“${escapeHTML(current)}”的待扣项目。切换后，全部项目会一起从“${escapeHTML(bossMatch)}”扣款。`);
+            warnings.push('请先处理当前待扣项目，或将订单一起分单。');
         }
         if (bossName && !bossMatch) warnings.push(`订单老板“${escapeHTML(bossName)}”未在老板库中精确匹配，应用后不会自动切换老板。`);
         if (!bossName) warnings.push('订单未提取到老板名，应用后请手动确认当前老板。');
@@ -255,7 +364,7 @@ class Orders {
 
     apply() {
         if (!this.result) return;
-        if (this.result.batch) return this.app.work.stage(this.result.batch);
+        if (this.result.batch) return this.app.work.stage(this.result.batch, { includeProjects: this.result.includeProjects });
         const { owner, order } = this.result;
         const current = this.manager.currentBoss;
         const manual = !this.manager.currentProjects.length && ($('operation-amount').value || $('operation-project').value);
@@ -264,6 +373,7 @@ class Orders {
             warnings.push('当前分单批次中已有内容相同的订单。请确认这是一笔新消费，避免重复扣款。');
         }
         if (this.pendingSwitch(owner)) {
+            if (this.manager.currentProjects.length) return notify('请先处理当前待扣项目，避免切换扣款对象。', true);
             warnings.push('从「' + current + '」切换到「' + owner + '」？待处理内容会保留，共同持卡人将按新老板更新。');
         }
         if (manual && order) warnings.push('将用这份订单替换手填的金额和项目。');
@@ -291,7 +401,8 @@ class Orders {
             timestamp: new Date().toLocaleString('zh-CN')
         };
         this.manager.addProjectToCurrent(projectData);
-        this.sourceOrders.set(this.manager.currentProjects.at(-1), result);
+        const accountId = result.accountId ?? this.manager.bosses[this.manager.currentBoss]?.id ?? null;
+        this.sourceOrders.set(this.manager.currentProjects.at(-1), { ...result, accountId });
         this.render(true);
         closeDialog();
         notify(`已${hasExistingProjects ? '添加到' : '创建'}多消费项目，当前共 ${this.manager.getCurrentProjectsCount()} 个项目${bossStatus}`);
@@ -301,7 +412,11 @@ class Orders {
         const warning = $('amount-warning');
         const total = this.manager.getCurrentProjectsTotal();
         const target = this.manager.currentBoss || '未选择老板';
-        $('debit-target').textContent = this.manager.currentProjects.length ? '扣款对象 · ' + target : '';
+        const wrong = this.wrongAccount();
+        $('debit-target').textContent = wrong ? '当前老板与原订单不符，已暂停扣款' :
+            this.manager.currentProjects.length ? '扣款对象 · ' + target : '';
+        $('copy-and-consume-btn').disabled = wrong;
+        this.app.work?.home.manual();
         warning.hidden = !this.manager.currentProjects.length || total === this.manager.parseMoney($('operation-amount').value);
         if (!warning.hidden) warning.textContent = `实际扣款按项目合计 ¥${this.manager.formatMoney(total)}，模板金额按输入框填写。`;
     }

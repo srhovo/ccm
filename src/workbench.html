@@ -8,7 +8,7 @@
     </header>
     <div class="choices" id="work-tabs" role="group" aria-label="本批订单">
         <button data-view="debit" aria-pressed="true">[icon:card]老板扣卡</button>
-        <button data-view="pay" aria-pressed="false">[icon:coin]陪陪结账</button>
+        <button data-view="pay" aria-pressed="false">[icon:coin]订单整理计算器</button>
     </div>
     <div class="body" id="work-body">
         <section id="debit-panel" aria-label="按老板扣款">
@@ -26,6 +26,7 @@
             <p class="hint">单独扣款会复制该老板的模板。批量扣款后，请逐张复制。已扣记录不会重复计入。</p>
         </section>
         <section id="pay-panel" aria-label="查看并执行结账" hidden>
+            <div class="title" id="mode-heading"><h3>选择结账模式</h3><span id="smart-status"></span></div>
             <div class="choices" id="pay-modes" role="group" aria-label="选择结账模式">
                 <button data-mode="common">常规结账</button>
                 <button data-mode="project">同项目结账</button>
@@ -33,6 +34,7 @@
             </div>
             <div class="work-totals" id="pay-totals"></div>
             <p class="hint" id="pay-description"></p>
+            <button class="mint" id="empty-pay" hidden>[icon:paste]粘贴订单</button>
             <div class="warning" id="pay-warning" hidden></div>
             <button class="lavender" id="fill-pay" hidden>补全到手与团抽</button>
             <div class="title work-tools"><h3>查看并执行结账</h3><button class="text" id="export-pay">[icon:download]导出 CSV</button></div>

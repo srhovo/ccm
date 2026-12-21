@@ -17,10 +17,12 @@ class Workbench {
         this.manager = app.manager;
         this.ledger = new BatchLedger(this.manager);
         this.mode = 'common';
+        this.home = new OrderPanel(this);
         this.reset();
         bind({
             'work-entry': () => this.ledger.current ? this.open() : this.append(),
             'single-settlement': () => this.preview(this.singleOrders),
+            'empty-pay': () => this.append(),
             'work-tabs': e => {
                 const view = e.target.closest('[data-view]')?.dataset.view;
                 if (view) this.switchView(view);
@@ -72,26 +74,13 @@ class Workbench {
 
     reset() {
         this.singles([]);
-        this.updateEntry();
     }
 
     singles(orders, paid = false) {
         this.singleOrders = orders;
-        $('single-settlement').hidden = !orders.length;
+        this.singlePaid = paid;
         $('single-settlement').textContent = (paid ? '上次结账' : '结账') + ' · ' + orders.length + ' 单';
-    }
-
-    updateEntry() {
-        const batch = this.ledger.current;
-        let status = '多单粘贴 · 按老板扣款 · 陪陪结账';
-        if (batch) {
-            try {
-                checkBatch(batch, this.manager);
-                const remaining = batch.orders.filter(o => o.paid === null).length;
-                status = `本批 ${batch.orders.length} 单 · ${remaining ? '待扣 ' + remaining + ' 单' : '已全部扣款'} · 继续处理`;
-            } catch { status = '分单数据异常，请核对历史记录'; }
-        }
-        $('work-status').textContent = status;
+        this.home.render();
     }
 
     summary(orders) {
@@ -111,17 +100,18 @@ class Workbench {
 
     append() { this.app.orders.open('', true, true); }
 
-    stage(parsed, includeProjects = false) {
+    stage(parsed, { includeProjects = false, pastedText = '' } = {}) {
         const previous = this.ledger.current;
         const orders = includeProjects ? this.singleOrders.concat(parsed) : parsed;
-        const duplicates = repeatedOrders(orders, previous?.orders);
+        const duplicates = repeatedOrders(orders, previous?.orders || (this.singlePaid ? this.singleOrders : []));
+        const fromCalculator = $('work-modal').open && $('debit-panel').hidden;
         const apply = async () => {
-            if (this.ledger.current !== previous || this.app.orders.parsed !== parsed) return;
+            if (this.ledger.current !== previous || (!pastedText && this.app.orders.parsed !== parsed)) return;
+            if (pastedText) return this.app.orders.savePasted(orders, pastedText);
             await this.ledger.add(orders);
             if (includeProjects) this.app.orders.clear();
             closeDialog($('extract-order-modal'));
-            this.updateEntry();
-            this.open();
+            this.open(null, fromCalculator ? 'pay' : 'debit');
             notify(`已加入 ${orders.length} 单，尚未扣款`);
         };
         const prompts = [];
@@ -138,7 +128,6 @@ class Workbench {
         confirmAction(`${count ? '还有 ' + count + ' 单未扣。' : ''}结束后清除本批订单和回执，已扣余额和历史记录保持不变。`, async () => {
             await this.ledger.save(null);
             closeDialog();
-            this.updateEntry();
             notify('本批已结束');
         }, { label: '结束本批' });
     }
@@ -148,14 +137,14 @@ class Workbench {
         this.open(orders);
     }
 
-    open(preview = null) {
+    open(preview = null, view = 'debit') {
         this.previewOrders = preview;
         $('group-search').value = '';
         if (!preview) checkBatch(this.ledger.current, this.manager);
         this.data = null;
         $('work-tabs').hidden = $('end-batch').hidden = !!preview;
-        $('work-title').innerHTML = icon('wallet') + (preview ? '陪陪结账预览' : '分单结账');
-        this.switchView(preview ? 'pay' : 'debit');
+        $('work-title').innerHTML = icon('wallet') + (preview ? '订单整理计算器' : '分单结账');
+        this.switchView(preview ? 'pay' : view);
         openDialog('work-modal');
     }
 
@@ -219,7 +208,7 @@ class Workbench {
         $('group-search').hidden = this.groups.length <= 4;
         if ($('group-search').hidden) $('group-search').value = '';
         this.filterGroups();
-        this.updateEntry();
+        this.home.renderRows();
     }
 
     filterGroups() {
@@ -257,7 +246,6 @@ class Workbench {
                 return confirmAction('从本批移除第 ' + (index + 1) + ' 单？结账和团抽会一起重算。', async () => {
                     await this.ledger.edit(index, null);
                     this.data = null;
-                    this.updateEntry();
                     if (this.ledger.current) this.drawGroups();
                     else closeDialog();
                 }, { label: '移除订单' });
@@ -328,7 +316,7 @@ class Workbench {
             throw error;
         }
         this.app.directory.refresh();
-        this.drawGroups();
+        if ($('work-modal').open) this.drawGroups();
         if (!key) return notify('已扣款，生成 ' + receipts.length + ' 张模板，可分别复制');
         const [receipt] = receipts;
         this.app.present(receipt);
@@ -355,7 +343,7 @@ class Workbench {
         }
         if (ok) {
             if (sharing.receipt === receipt) notify(receipt.name + ' 的图片已复制，未再次扣款');
-        } else if (sharing.receipt === receipt && dialogs.at(-1) === $('work-modal')) {
+        } else if (sharing.receipt === receipt && (!dialogs.length || dialogs.at(-1) === $('work-modal'))) {
             await sharing.show('已扣款，未能直接复制图片。');
         }
     }
@@ -366,7 +354,7 @@ class Workbench {
         const ok = await copyText(text);
         if (origin !== dialogs.at(-1)) return ok;
         if (!ok) {
-            if (origin === $('work-modal')) this.showText(text, what);
+            if (!origin || origin === $('work-modal')) this.showText(text, what);
             $('batch-text').focus();
             $('batch-text').select();
         }
@@ -415,6 +403,8 @@ class Workbench {
     renderPay() {
         const orders = this.previewOrders || this.ledger.current.orders;
         const data = this.data ||= settlementFor(orders);
+        if (!data.issues.length) data.smart ||= smartSettlement(orders, data.people);
+        $('smart-status').textContent = data.smart && orders.length ? '智能方案 · ' + data.smart.labor + ' 劳动力' : '';
         const report = this.report = settlementReport(orders, data, this.mode);
         const blocked = data.issues.length > 0;
         for (const button of $('pay-modes').children) button.setAttribute('aria-pressed', button.dataset.mode === this.mode);
@@ -441,9 +431,11 @@ class Workbench {
             <div class="pay-calc">${escapeHTML(row.detail)}</div>
             <div class="pay-tags">${row.tags.map(t => `<span>${escapeHTML(t)}</span>`).join('')}</div>
         </article>`).join('');
-        $('copy-pay').disabled = $('export-pay').disabled = blocked;
-        $('team-equation').textContent = data.teamText;
+        $('empty-pay').hidden = !!orders.length;
+        if (!orders.length) $('pay-description').textContent = '粘贴一单或多单即可查看结账方案，无需先扣款。';
+        $('copy-pay').disabled = $('export-pay').disabled = blocked || !orders.length;
+        $('team-equation').textContent = orders.length ? data.teamText : '团抽总和 · 暂无订单';
         $('team-equation').classList.toggle('danger', !data.teamReady);
-        $('copy-team').disabled = !data.teamReady;
+        $('copy-team').disabled = !data.teamReady || !orders.length;
     }
 }

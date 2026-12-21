@@ -1,18 +1,48 @@
-.work-banner, #work-entry, .extract-summary, .order-line, .debit-controls, .group-heading {
+#work-entry, .extract-summary, .order-line, .debit-controls, .group-heading {
     display: flex; gap: 9px; align-items: center; min-width: 0;
 }
-.work-banner { background: linear-gradient(112deg, #f4f0ff, #edf6fc); border-radius: 15px; padding-right: 9px; }
-#work-entry { flex: 1; padding: 9px 6px 9px 10px; text-align: left; color: var(--ink); background: transparent; white-space: normal; }
+.project-heading { margin-block: -9px 1px; }
+.payment .project-heading label { margin-bottom: 0; }
+#operation-project { height: var(--control); padding-block: 0; line-height: calc(var(--control) - 2px); resize: none; white-space: pre; overflow-y: hidden; }
+.work-banner, #calculator { border-radius: 16px; padding: 0 12px; }
+.work-banner { background: linear-gradient(112deg, #f3efff, #edf5ff); }
+#work-entry { width: 100%; padding: 10px 0; text-align: left; color: var(--ink); background: transparent; white-space: normal; overflow-wrap: anywhere; }
 #work-entry > span:nth-child(2), .group-heading > :first-child, .order-line div, .extract-summary > :first-child { flex: 1; min-width: 0; }
 #work-entry .badge { background: white; }
 #work-entry > .icon { transform: rotate(-90deg); color: var(--purple); }
 #work-entry small { margin-top: 1px; font-weight: 400; color: var(--secondary); }
 #single-settlement { flex: none; padding-inline: 5px; }
+#home-output .format-row { margin: 0 0 7px; padding: 0; border: none; font-size: 13px; }
+#home-output .choices { background: #e7e4f8; }
+#home-output .choices button { background: transparent; }
+#home-output .choices [aria-pressed=true] { background: white; }
+#home-debits:not(:empty) { padding-bottom: 10px; display: grid; gap: 7px; }
+.home-group { display: flex; gap: 7px; align-items: center; background: white; padding: 7px; border-radius: 13px; }
+.home-group button { padding-inline: 10px; font-size: 13px; min-height: 44px; }
+.home-group .home-info { flex: 1; display: block; min-width: 0; text-align: left; background: transparent; color: var(--ink); white-space: normal; overflow-wrap: anywhere; padding: 1px 3px; }
+.home-info span { display: flex; gap: 2px 9px; flex-wrap: wrap; font-size: 15px; }
+.home-info b { color: var(--purple); }
+.home-info small { font-weight: 400; margin-top: 1px; }
+.home-info .settled, #calculator .text, #calculator h3 { color: var(--leaf); }
+#home-more { width: 100%; margin-top: -6px; }
+#home-end { flex: none; }
+#home-note { margin-top: 0; padding-bottom: 9px; }
+#calculator { background: linear-gradient(112deg, #e1f7f0, #eff8fb); padding-block: 4px 7px; }
+#calculator h3 { display: flex; align-items: center; gap: 6px; }
+#calculator .title { gap: 5px; flex-wrap: wrap; }
+#calculator small { flex: 1; font-size: 13px; color: #315f59; margin: 6px 0 2px; overflow-wrap: anywhere; }
+#calculator small span { display: inline-block; }
+#home-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+#home-modes button { background: white; color: #246056; font-size: 13px; padding-inline: 2px; min-height: 44px; border-radius: 11px; }
+#mode-heading { margin-bottom: 9px; }
+#smart-status { font-size: 12px; color: var(--leaf); }
+#empty-pay { width: 100%; margin-top: 12px; }
+#show-batch { flex: 1; }
 #work-modal { width: min(630px, 96vw); height: min(860px, 92dvh); }
 #work-modal header { border: 0; }
 #end-batch { color: var(--secondary); padding: 0 6px; margin-right: 0; }
 #work-tabs { flex: none; margin: 0 var(--pad) 13px; background: #f0edfa; }
-#work-tabs button { min-height: 42px; font-size: 15px; background: transparent; }
+#work-tabs button { min-height: 42px; font-size: 14px; background: transparent; padding-inline: 5px; }
 #work-tabs button[aria-pressed=true] { background: white; }
 #work-body { background: #f8f8fc; flex: 1; padding-top: 15px; border-top: 1px solid var(--line); }
 .work-totals { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border-radius: 16px; background: linear-gradient(110deg,#ece7ff,#e6f2fd); padding: 15px 3px; }
@@ -91,7 +121,12 @@
     .debit-controls { gap: 6px; }
 }
 @media (max-width: 356px) {
-    .paste-tools .icon, .debit-controls .icon, #work-entry .badge { display: none; }
+    .paste-tools .icon, .debit-controls .icon, #work-entry .badge, #calculator h3 .icon, #work-tabs .icon { display: none; }
+    .work-banner, #calculator { padding-inline: 8px; }
+    #calculator h3 { font-size: 14px; }
+    #home-modes button, #home-pay, #work-tabs button { font-size: 12px; }
+    .home-group button { padding-inline: 6px; }
+    #show-batch { padding-inline: 4px; font-size: 13px; }
     .work-totals b { font-size: 14px; }
 }
 @media (max-height: 520px) {

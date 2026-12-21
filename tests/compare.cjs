@@ -79,7 +79,9 @@ async function scenario(page) {
         await order('派单：沫沫\n陪陪：绛于 下雪、小阳，小帆\n老板：小阳\n类型：同心结\n时长：2h\n总价：35元\n备注：甜蜜模式');
         await capture('matched');
         input('vip-note', '存单');
-        await order('陪陪:小帆,小橘\n老板:小\n类型:双排\n总价:8.09\n备注:甜蜜');
+        // Only same-account orders should still match the historical single
+        // receipt. The old partial-name case is covered in project-flow.cjs.
+        await order('陪陪:小帆,小橘\n老板:小阳\n类型:双排\n总价:8.09\n备注:甜蜜');
         await order('陪陪:小帆\n类型:唱歌\n总价:18.05');
         await capture('multiple');
         document.querySelector('.multi-project-remove-btn').click();

@@ -87,9 +87,13 @@ async function matching(page) {
     assert.equal(await page.inputValue('#operation-amount'), '28.5');
     await page.click('#apply-order-extract-btn');
     await page.click('#confirm-yes-btn');
-    assert.equal(await current(), '小满');
-    assert.equal(await page.inputValue('#operation-amount'), '48.5');
-    for (let i = 0; i < 2; i++) await page.locator('.multi-project-remove-btn').first().click();
+    await page.waitForSelector('#work-modal[open]');
+    assert.equal(await current(), '阿月');
+    assert.deepEqual(await page.locator('#debit-groups .group-heading strong').allTextContents(), ['阿月', '小满']);
+    assert.deepEqual(await page.locator('#debit-groups .group-heading b').allTextContents(), ['¥28.50', '¥20.00']);
+    await page.click('#end-batch');
+    await page.click('#confirm-yes-btn');
+    await page.waitForSelector('#work-modal[open]', { state: 'detached' });
     assert.equal(await page.inputValue('#operation-amount'), '');
     assert.equal(await page.inputValue('#operation-project'), '');
     assert.equal(await page.evaluate(() => app.manager.exportData()), before);
@@ -114,7 +118,8 @@ async function native(page) {
         delete navigator.clipboard;
         await navigator.clipboard.writeText('老板：小满\n陪陪：阿月\n类型：同心结\n总价：33.30');
     });
-    await page.focus('#operation-project');
+    await page.click('#extract-order-btn');
+    await page.focus('#extract-order-input');
     await page.keyboard.press('Control+v');
     await page.waitForSelector('#extract-order-modal[open]');
     assert.equal(await page.textContent('#current-name'), '小满');
