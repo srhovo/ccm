@@ -128,7 +128,7 @@
 }
 @media (max-width: 1050px) {
     #thumbnail { flex: auto; max-height: 62vh; }
-    #thumbnail img { height: auto; max-height: 62vh; }
+    #thumbnail img, #thumbnail canvas { height: auto; max-height: 62vh; }
 }
 @media (max-width: 368px) {
     .membership .member-art { width: 30%; top: 33%; }

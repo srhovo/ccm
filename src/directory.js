@@ -87,9 +87,14 @@ class Directory {
             const row = this.rows.get(name) || this.createRow(name);
             if (row !== list.children[index]) list.insertBefore(row, list.children[index] || null);
             const selected = name === this.manager.currentBoss;
-            row.classList.toggle('selected', selected);
             const button = row.firstElementChild;
-            if (button.getAttribute('aria-pressed') !== String(selected)) button.setAttribute('aria-pressed', selected);
+            if (row.isCurrent !== selected) {
+                row.isCurrent = selected;
+                row.classList.toggle('selected', selected);
+                button.setAttribute('aria-pressed', selected);
+            }
+            if (row.account === boss) return;
+            row.account = boss;
             const balance = `余额 ${this.manager.formatMoney(boss.remaining)}`;
             const total = `总充值 ${this.manager.formatMoney(boss.totalRecharge)}`;
             const meta = row.querySelector('small');
@@ -118,7 +123,12 @@ class Directory {
     }
 
     filter() {
-        this.matches = this.manager.searchBosses($('boss-search').value);
+        const keyword = $('boss-search').value;
+        if (keyword !== this.keyword || this.searchVersion !== this.manager.searchVersion) {
+            this.matches = this.manager.searchBosses(keyword);
+            this.keyword = keyword;
+            this.searchVersion = this.manager.searchVersion;
+        }
         this.drawRows();
         $('boss-stats').textContent = `搜索到 ${this.matches.length} 位老板`;
         $('boss-list').hidden = !this.matches.length;
@@ -133,9 +143,15 @@ class Directory {
     select(name) {
         const boss = this.manager.selectBoss(name);
         if (!boss) return;
-        if ($('boss-search').value && !this.manager.searchBosses($('boss-search').value).includes(name)) $('boss-search').value = '';
-        this.refresh();
+        const keyword = $('boss-search').value;
+        if (keyword) {
+            const matches = this.keyword === keyword && this.searchVersion === this.manager.searchVersion
+                ? this.matches : this.manager.searchBosses(keyword);
+            if (!matches.includes(name)) $('boss-search').value = '';
+        }
         $('co-holder').value = boss.coHolder;
+        this.refresh();
+        this.app.live.select();
         if (this.narrow.matches) {
             if ($('boss-management-content').contains(document.activeElement)) $('boss-management-title').focus({ preventScroll: true });
             this.expand(false);
@@ -165,7 +181,10 @@ class Directory {
         if (!result.success) return notify(result.message, true);
         closeDialog();
         this.refresh();
-        if (this.manager.currentBoss === result.boss.name) $('co-holder').value = result.boss.coHolder;
+        if (this.manager.currentBoss === result.boss.name) {
+            $('co-holder').value = result.boss.coHolder;
+            this.app.live.select();
+        }
         notify(result.message);
     }
 
@@ -176,8 +195,8 @@ class Directory {
             if (!result.success) return notify(result.message, true);
             if (selected) {
                 $('co-holder').value = '🈚️';
-                $('operation-amount').value = $('operation-project').value = $('vip-note').value = '';
-                this.app.orders.warn();
+                $('exchange-coin').value = $('vip-note').value = '';
+                this.app.orders.clear();
             }
             this.refresh();
             $('boss-search').focus({ preventScroll: true });
@@ -223,8 +242,10 @@ class Directory {
                     this.observer?.disconnect();
                 }
             } catch (error) {
-                this.observer?.disconnect();
-                if (more.isConnected) reportFailure(error);
+                if (more.isConnected) {
+                    this.observer?.disconnect();
+                    reportFailure(error);
+                }
             } finally {
                 loading = false;
                 more.disabled = false;

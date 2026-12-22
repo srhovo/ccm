@@ -25,12 +25,14 @@ class ClubCardApp {
         this.renderClub();
         this.studio = new ReceiptStudio(this);
         await this.studio.load();
+        this.live = new LiveReceipt(this);
         this.directory.refresh();
         this.bindEvents();
         this.watchWrites();
         $('startup').hidden = true;
         for (const area of document.querySelectorAll('body > header, main, body > footer')) area.hidden = false;
         this.saved();
+        this.live.sync();
         if (m.migrated) notify(`已迁移 ${m.head.bossCount} 位老板、${m.head.recordCount} 条记录，旧版原件已保留`);
         return true;
     }
@@ -85,12 +87,14 @@ class ClubCardApp {
         };
     }
 
-    saved() {
+    saved(type) {
         const state = $('storage-state');
         state.classList.remove('danger');
         state.innerHTML = '<i></i>本机账本 · 已保存';
         if (this.manager.markerUnavailable) state.textContent = '已保存到数据库，浏览器限制了迁移标记写入';
-        this.work?.home.render();
+        if (type === 'config') this.work.home.head = this.manager.head;
+        else this.work?.home.render();
+        if (type === 'batch' || (this.manager.batch && this.sharing.live && type !== 'config')) this.live.sync();
     }
 
     watchWrites() {
@@ -100,7 +104,7 @@ class ClubCardApp {
             frozen = busy && type !== 'config';
             document.body.setAttribute('aria-busy', String(busy));
             if (busy) $('storage-state').textContent = '正在保存…';
-            else if (committed) this.saved();
+            else if (committed) this.saved(type);
             else {
                 $('storage-state').classList.add('danger');
                 $('storage-state').textContent = '本次未保存，请查看提示';
@@ -141,14 +145,18 @@ class ClubCardApp {
             'copy-and-consume-btn': () => this.copyAndConsume(),
             'copy-only': async () => {
                 const copied = await this.copyCardToClipboard();
-                if (!copied) this.sharing.showText();
+                if (!copied) {
+                    if (this.sharing.receipt && this.sharing.live) {
+                        this.work.showText(this.sharing.text(this.sharing.receipt), '上次生成的小票');
+                    } else this.sharing.showText();
+                }
                 notify(copied ? '模板已复制，未扣款' : '复制失败，请手动复制模板', !copied);
             },
             'recharge-btn': () => this.recharge(),
             'update-info-btn': () => this.updateBossInfo(),
             'clear-all-inputs-btn': () => {
-                this.orders.clear();
                 $('vip-note').value = $('exchange-coin').value = '';
+                this.orders.clear();
                 notify('已清除所有消费/充值输入框内容');
             }
         });
@@ -170,9 +178,10 @@ class ClubCardApp {
 
     renderClub() {
         const { locked, clubName, autoLock } = this.manager.config;
+        const changed = $('club-label').textContent !== clubName || $('club-name').value !== clubName;
         $('club-name').value = $('club-label').textContent = clubName;
-        if (this.studio && !this.sharing.receipt) {
-            this.sharing.setReceipt(null);
+        if (changed && this.live) {
+            this.live.sync();
             this.studio.showSource();
         }
         $('club-name').disabled = locked;
@@ -234,7 +243,7 @@ class ClubCardApp {
         const pending = this.sharing.afterDebit(clipboard, image, result.message);
         $('vip-note').value = '';
         const settled = this.work.singleOrders;
-        this.orders.clear();
+        this.orders.clear(true);
         this.work.singles(settled, true);
         this.directory.refresh();
         await pending;
@@ -259,6 +268,7 @@ class ClubCardApp {
     }
 
     present(data) {
+        this.live.hold();
         const receipt = $('card-content');
         this.sharing.setReceipt(data);
         receipt.scrollTop = 0;
@@ -268,7 +278,10 @@ class ClubCardApp {
         }
     }
 
-    copyCardToClipboard() { return copyText($('card-content').textContent); }
+    copyCardToClipboard() {
+        const { sharing } = this;
+        return sharing.receipt ? copyText(sharing.text(sharing.receipt)) : false;
+    }
 }
 
 window.app = new ClubCardApp();

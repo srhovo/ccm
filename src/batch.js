@@ -60,6 +60,17 @@ function batchGroups(batch, manager) {
     return [...groups.values()];
 }
 
+// The preview and the atomic write use the same project order, extras and rounding.
+function batchReceipt(m, g, now, clubName = m.config.clubName) {
+    const complete = !g.problem || (g.orders.every(o => o.isValid) && m.parseMoney(g.amount) !== null);
+    const projectText = complete ? m.previewProjects(g.orders, g.extras.note) : '';
+    const remaining = g.problem ? g.account.remaining : m.roundMoney(g.account.remaining - g.amount);
+    return makeReceipt({
+        boss:{ ...g.account, remaining }, clubName, amountInput:complete ? String(g.amount) : '',
+        vipNoteInput:g.extras.note || '', exchangeCoinInput:g.extras.coin || '', projectText, now
+    });
+}
+
 class BatchLedger {
     constructor(manager) { this.manager = manager; }
 
@@ -110,27 +121,21 @@ class BatchLedger {
         const now = new Date();
         const debits = [];
         const receipts = [];
-        const separator = m.currentSeparatorIndex;
-        try {
-            for (const g of groups) {
-                const old = g.account;
-                const before = old.remaining;
-                const after = m.roundMoney(before - g.amount);
-                const project = m.generateMultiProjectText(g.orders.map(o => ({ ...o, note: g.extras.note || o.note })));
-                const receipt = makeReceipt({
-                    boss: { ...old, remaining: after }, clubName: m.config.clubName, amountInput: String(g.amount),
-                    vipNoteInput: g.extras.note || '', exchangeCoinInput: g.extras.coin || '', projectText: project, now
-                });
-                const paid = batch.receipts.push({ id: old.id, receipt }) - 1;
-                for (const i of g.indices) batch.orders[i] = { ...batch.orders[i], paid };
-                delete batch.extras[old.id];
-                debits.push({ old, record: {
-                    type: '消费', amount: g.amount, project, note: g.extras.note || '多项目消费',
-                    timestamp: now.toLocaleString('zh-CN'), before, after
-                } });
-                receipts.push(receipt);
-            }
-        } finally { m.currentSeparatorIndex = separator; }
+        for (const g of groups) {
+            const old = g.account;
+            const before = old.remaining;
+            const after = m.roundMoney(before - g.amount);
+            const receipt = batchReceipt(m, g, now);
+            const project = receipt.projectText;
+            const paid = batch.receipts.push({ id: old.id, receipt }) - 1;
+            for (const i of g.indices) batch.orders[i] = { ...batch.orders[i], paid };
+            delete batch.extras[old.id];
+            debits.push({ old, record: {
+                type: '消费', amount: g.amount, project, note: g.extras.note || '多项目消费',
+                timestamp: now.toLocaleString('zh-CN'), before, after
+            } });
+            receipts.push(receipt);
+        }
         await this.save(batch, debits);
         return receipts;
     }

@@ -7,10 +7,10 @@ function makeReceipt({ boss, clubName, mode, amountInput, vipNoteInput, exchange
         clubName, simpleClubName, dateStr, timeStr, vipNoteInput, exchangeCoinInput, projectText,
         name: boss.name,
         coHolder: boss.coHolder,
-        total: boss.totalRecharge.toFixed(0),
+        total: boss.totalRecharge?.toFixed(0) ?? '',
         recharge: amountInput && mode === 'recharge' ? amountInput : '',
         expense: amountInput && mode !== 'recharge' && projectText ? amountInput : '',
-        balance: boss.remaining.toFixed(0)
+        balance: boss.remaining?.toFixed(0) ?? ''
     });
 }
 

@@ -359,7 +359,7 @@ body[aria-busy=true] { cursor: progress; }
 .search-row .search { flex: 1; }
 #preview-state.danger { color: var(--red); font-weight: 600; }
 #thumbnail { background: none; padding: 0; width: 100%; flex: 1 1 0; min-height: 0; overflow: hidden; }
-#thumbnail img { display: block; width: 100%; height: 100%; object-fit: contain; }
+#thumbnail img, #thumbnail canvas { display: block; width: 100%; height: 100%; object-fit: contain; }
 .ticket:has(#thumbnail:not([hidden])) { padding: 0 0 14px; background: var(--tint); border-color: var(--line); }
 .ticket:has(#thumbnail:not([hidden])) .perforation { display: none; }
 .ticket:has(#thumbnail:not([hidden])) #preview-state { padding-top: 10px; }
@@ -624,7 +624,7 @@ dialog #status-bar { position: absolute; top: 10px; max-width: calc(100% - 98px)
 }
 @media (max-width: 1050px) {
     #thumbnail { flex: auto; max-height: 62vh; }
-    #thumbnail img { height: auto; max-height: 62vh; }
+    #thumbnail img, #thumbnail canvas { height: auto; max-height: 62vh; }
 }
 @media (max-width: 368px) {
     .membership .member-art { width: 30%; top: 33%; }
@@ -1881,6 +1881,8 @@ class LedgerStore {
 class CardData {
     constructor() {
         this.bosses = Object.create(null);
+        this.directoryVersion = 0;
+        this.searchVersion = 0;
         this.currentBoss = null;
         this.lastImportError = '';
         this.config = {
@@ -2147,6 +2149,12 @@ class CardData {
     }
 
     accept({ head, bosses, row, rows, batch }, old) {
+        // Account identity changes invalidate the name/id map. Ordinary balance
+        // writes, settings and batch appends leave the search vocabulary intact.
+        if (bosses || old?.name !== row?.name) this.directoryVersion++;
+        if (bosses || old?.name !== row?.name || old?.coHolder !== row?.coHolder || old?.notes !== row?.notes) {
+            this.searchVersion++;
+        }
         if (batch !== undefined) this.batch = batch;
         if (rows) for (const updated of rows) this.bosses[updated.name] = updated;
         this.head = head;
@@ -2240,6 +2248,8 @@ class BossManager extends CardData {
         this.currentProjects = [];
         this.currentSeparatorIndex = 0;
         this.initials = new WeakMap();
+        this.searchFields = new WeakMap();
+        this.letterCache = new Map();
         this.collator = new Intl.Collator('zh-CN-u-co-pinyin');
     }
 
@@ -2268,18 +2278,28 @@ class BossManager extends CardData {
     }
 
     searchBosses(keyword) {
-        if (!keyword.trim()) return Object.keys(this.bosses);
-        const lowerKeyword = keyword.toLowerCase();
-        return Object.keys(this.bosses).filter(bossName => {
-            const boss = this.bosses[bossName];
-            if (bossName.toLowerCase().includes(lowerKeyword) ||
-                this.initialsFor(boss).includes(lowerKeyword) ||
-                (boss.coHolder && boss.coHolder.toLowerCase().includes(lowerKeyword)) ||
-                (boss.notes && boss.notes.toLowerCase().includes(lowerKeyword))) {
-                return true;
+        if (this.nameVersion !== this.directoryVersion) {
+            this.names = Object.keys(this.bosses);
+            this.nameVersion = this.directoryVersion;
+            this.lastSearch = null;
+        }
+        if (!keyword.trim()) return this.names.slice();
+        const query = keyword.toLowerCase();
+        const last = this.lastSearch;
+        const source = last?.version === this.searchVersion && query.startsWith(last.query) ? last.matches : this.names;
+        const pinyin = /^[a-z0-9]+$/.test(query);
+        const matches = source.filter(name => {
+            const boss = this.bosses[name];
+            let fields = this.searchFields.get(boss);
+            if (!fields) {
+                fields = [name.toLowerCase(),boss.coHolder.toLowerCase(),boss.notes.toLowerCase()];
+                this.searchFields.set(boss,fields);
             }
-            return false;
+            return fields[0].includes(query) || fields[1].includes(query) || fields[2].includes(query)
+                || (pinyin && this.initialsFor(boss).includes(query));
         });
+        this.lastSearch = {query,matches,version:this.searchVersion};
+        return matches.slice();
     }
 
     getPinyinFirstLetters(name) {
@@ -2288,8 +2308,10 @@ class BossManager extends CardData {
         return Array.from(String(name || '')).map(char => {
             if (/[a-z0-9]/i.test(char)) return char.toLowerCase();
             if (!/[\u3400-\u9fff]/.test(char)) return '';
+            if (this.letterCache.has(char)) return this.letterCache.get(char);
             for (let index = boundaries.length - 1; index >= 0; index -= 1) {
                 if (this.collator.compare(char, boundaries[index]) >= 0) {
+                    this.letterCache.set(char, initials[index]);
                     return initials[index];
                 }
             }
@@ -2567,8 +2589,7 @@ class BossManager extends CardData {
         this.currentSeparatorIndex = 0;
     }
 
-    generateSingleProjectText(peiwanNames, projectType, duration = "", amount = 0, note = "") {
-        const separator = this.getCurrentSeparator();
+    generateSingleProjectText(peiwanNames, projectType, duration = "", amount = 0, note = "", separator = this.getCurrentSeparator()) {
         const isSweet = note && note.includes("甜蜜");
         const peiwanPart = peiwanNames.join(" ");
         const durationPart = duration ? duration : "";
@@ -2576,19 +2597,22 @@ class BossManager extends CardData {
         return `${separator}${peiwanPart}${sweetPart}${durationPart}${projectType} ${amount}`;
     }
 
+    previewProjects(projects, note) {
+        if (!projects?.length) return '';
+        const settings = this.config.separatorSettings;
+        const sequence = settings.mode === 'single' ? [settings.singleSeparator] : settings.multipleSeparators;
+        return '\n' + projects.map((p,i) => {
+            const separator = sequence.length ? sequence[i % sequence.length] : '🪻';
+            return this.generateSingleProjectText(p.peiwanNames, p.projectType, p.duration, p.amount, note || p.note, separator);
+        }).join('\n');
+    }
+
     generateMultiProjectText(projects) {
         if (!projects || projects.length === 0) return "";
-        this.resetSeparatorIndex();
-        const projectLines = projects.map(project => {
-            return this.generateSingleProjectText(
-                project.peiwanNames,
-                project.projectType,
-                project.duration,
-                project.amount,
-                project.note
-            );
-        });
-        return "\n" + projectLines.join("\n");
+        const s = this.config.separatorSettings;
+        this.currentSeparatorIndex = s.mode === 'multiple' && s.multipleSeparators.length
+            ? projects.length % s.multipleSeparators.length : 0;
+        return this.previewProjects(projects);
     }
 
     extractOrderInfo(text) {
@@ -2657,10 +2681,9 @@ class BossManager extends CardData {
     }
 
     getCurrentProjectsTotal() {
-        return this.roundMoney(this.currentProjects.reduce((total, project) => {
-            const amount = this.parseMoney(project.amount, { allowZero: true });
-            return total + (amount === null ? 0 : amount);
-        }, 0)) || 0;
+        let cents = 0;
+        for (const project of this.currentProjects) cents += Math.round(project.amount * 100);
+        return Number.isSafeInteger(cents) ? cents / 100 : 0;
     }
 
     getCurrentProjectsCount() {
@@ -2678,10 +2701,10 @@ function makeReceipt({ boss, clubName, mode, amountInput, vipNoteInput, exchange
         clubName, simpleClubName, dateStr, timeStr, vipNoteInput, exchangeCoinInput, projectText,
         name: boss.name,
         coHolder: boss.coHolder,
-        total: boss.totalRecharge.toFixed(0),
+        total: boss.totalRecharge?.toFixed(0) ?? '',
         recharge: amountInput && mode === 'recharge' ? amountInput : '',
         expense: amountInput && mode !== 'recharge' && projectText ? amountInput : '',
-        balance: boss.remaining.toFixed(0)
+        balance: boss.remaining?.toFixed(0) ?? ''
     });
 }
 
@@ -2814,17 +2837,21 @@ function paintScenery(ctx, theme, horizon, height) {
 // poster.js
 // Logical width is 1080. Measure and wrap every value before allocating the
 // bitmap. Very long receipts get a smaller bitmap or a full-text fallback.
-function posterTools(ctx) {
-    const segmenter = typeof Intl.Segmenter === 'function'
+const posterSegmenter = typeof Intl.Segmenter === 'function'
         ? new Intl.Segmenter('zh', { granularity: 'grapheme' }) : null;
+function posterTools(ctx) {
+    const segmenter = posterSegmenter;
     const font = (size, weight) => weight + ' ' + size + 'px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif';
     function wrap(value, width, size, weight) {
         const lines = [];
         ctx.font = font(size, weight);
         for (const paragraph of value.split(/\r\n?|\n/)) {
+            // Simple ASCII and CJK have no combining sequences. Keep the exact
+            // prefix measurements used by exported receipts, including spaces.
+            const split = segmenter && /[^\x20-\x7e\u4e00-\u9fff]/.test(paragraph);
             let line = '';
-            for (const item of segmenter ? segmenter.segment(paragraph) : paragraph) {
-                const part = segmenter ? item.segment : item;
+            for (const item of split ? segmenter.segment(paragraph) : paragraph) {
+                const part = split ? item.segment : item;
                 if (line && ctx.measureText(line + part).width > width) {
                     lines.push(line);
                     line = '';
@@ -2933,21 +2960,32 @@ function drawPoster(ctx, layout, theme) {
     }
 }
 
-async function renderPoster(data, style, art = null) {
+// A live frame paints to an existing canvas. Only exports need PNG encoding.
+function drawReceiptCanvas(canvas, data, style, art, photo, preview = false) {
     const theme = cardThemes[style];
-    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d', { alpha: false });
+    if (!ctx) throw new Error('无法创建画布');
+    const layout = art ? planArtwork(ctx, data, art) : planPoster(ctx, data, theme);
+    const scale = Math.min(preview ? .75 : 1, 8192 / layout.height);
+    if (scale < .5) throw new RangeError('图片内容过长');
+    const width = Math.ceil(1080 * scale), height = Math.ceil(layout.height * scale);
+    if (canvas.width !== width) canvas.width = width;
+    if (canvas.height !== height) canvas.height = height;
+    // A fractional last row may only be partially covered on a reused frame.
+    if (preview) ctx.clearRect(0, 0, width, height);
+    ctx.save();
     try {
-        const ctx = canvas.getContext('2d', { alpha: false });
-        if (!ctx) throw new Error('无法创建画布');
-        const layout = art ? planArtwork(ctx, data, art) : planPoster(ctx, data, theme);
-        const photo = art?.photo ? await photoFor(art.photo) : null;
-        const scale = Math.min(1, 8192 / layout.height);
-        if (scale < .5) throw new RangeError('图片内容过长');
-        canvas.width = Math.ceil(1080 * scale);
-        canvas.height = Math.ceil(layout.height * scale);
         ctx.scale(scale, scale);
         if (art) paintArtwork(ctx, layout, art, photo);
         else drawPoster(ctx, layout, theme);
+    } finally { ctx.restore(); }
+}
+
+async function renderPoster(data, style, art = null) {
+    const canvas = document.createElement('canvas');
+    try {
+        const photo = art?.photo ? await photoFor(art.photo) : null;
+        drawReceiptCanvas(canvas, data, style, art, photo);
         const png = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
         if (!png?.size) throw new Error('无法生成图片');
         return png;
@@ -3113,6 +3151,104 @@ function prepareClipboard(type = 'text/plain') {
     } catch {
         cancel(new Error('当前浏览器不支持延迟复制'));
         return null;
+    }
+}
+
+// live-receipt.js
+// One read-only view of current inputs. Only present() creates a sendable receipt.
+// A committed receipt remains visible until the next explicit input or selection.
+class LiveReceipt {
+    constructor(app) {
+        this.app = app;
+        this.manager = app.manager;
+        for (const id of ['operation-amount', 'operation-project', 'vip-note', 'exchange-coin', 'co-holder', 'club-name']) {
+            on(id, 'input', () => {
+                if (id !== 'club-name') this.preferred = null;
+                this.sync();
+            });
+        }
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden && this.app.sharing.live) this.sync();
+        });
+        window.addEventListener('pageshow', () => {
+            if (this.app.sharing.live) this.sync();
+        });
+    }
+
+    hold() {
+        clearTimeout(this.timer);
+        this.timer = null;
+        this.preferred = null;
+    }
+
+    select(accountId = null) {
+        this.preferred = accountId;
+        this.sync();
+    }
+
+    sync() {
+        const { manager:m, app } = this;
+        const selected = m.currentBoss ? m.findBossByName(m.currentBoss) : null;
+        const projects = m.currentProjects;
+        const input = $('operation-project').value;
+        const amount = $('operation-amount').value;
+        const now = new Date();
+        const clubName = m.normalizeText($('club-name').value, 120) || m.defaultConfig.clubName;
+        const groups = app.work.home.groups;
+        const preferred = this.preferred ?? selected?.id;
+        // Home notes and coins must never be presented as batch extras.
+        const manual = $('vip-note').value || $('exchange-coin').value ||
+            (selected && $('co-holder').value !== selected.coHolder);
+        const homeEmpty = !projects.length && !input.trim() && !amount && !manual;
+        const batch = m.batch && (this.preferred != null || homeEmpty);
+        let group = batch && groups.get('account-' + preferred);
+        if (batch && !group && !selected && homeEmpty) {
+            for (const candidate of groups.values()) {
+                if (!candidate.receipt && candidate.account) { group = candidate; break; }
+            }
+        }
+        let data, caption;
+        if (group?.account) {
+            data = batchReceipt(m, group, now, clubName);
+            caption = group.problem ? '分单待核对 · ' + group.problem : '分单预览 · ' + data.name + ' · 未扣款';
+        } else {
+            const wrong = projects.length && app.orders.wrongAccount();
+            const projectText = wrong ? '' : projects.length ? m.previewProjects(projects)
+                : input ? '\n' + input : '';
+            const mode = !projectText && amount && !wrong ? 'recharge' : 'consume';
+            const value = projects.length ? m.getCurrentProjectsTotal() : m.parseMoney(amount);
+            const boss = { ...selected, name:selected?.name || '', coHolder:$('co-holder').value };
+            caption = '实时预览 · 未记账';
+            if (wrong) caption = '待扣项目与当前老板不符';
+            else if (!projects.length && amount && !value) caption = '金额无效 · 未入账';
+            else if (selected && value && mode === 'recharge') {
+                const total = m.roundMoney(selected.totalRecharge + value);
+                const balance = m.roundMoney(selected.remaining + value);
+                if (total <= 1e12 && balance <= 1e12) {
+                    boss.totalRecharge = total;
+                    boss.remaining = balance;
+                    caption = '充值预览 · 未入账';
+                } else caption = '充值金额超出范围 · 未入账';
+            } else if (selected && value && projectText) {
+                if (selected.remaining >= value) {
+                    boss.remaining = m.roundMoney(selected.remaining - value);
+                    caption = '消费预览 · 未扣款';
+                } else caption = '余额不足 · 未扣款';
+            }
+            data = makeReceipt({
+                boss, clubName, mode, amountInput:wrong ? '' : amount, projectText,
+                vipNoteInput:$('vip-note').value, exchangeCoinInput:$('exchange-coin').value, now
+            });
+        }
+        app.sharing.preview(data, caption, selected?.name);
+        if (!this.timer) this.tick();
+    }
+
+    tick() {
+        this.timer = setTimeout(() => {
+            this.timer = null;
+            if (this.app.sharing.live && !document.hidden) this.sync();
+        }, 60030 - Date.now() % 60000);
     }
 }
 
@@ -3424,6 +3560,7 @@ class ReceiptSharing {
     constructor() {
         this.placeholder = $('card-content').textContent;
         this.revision = 0;
+        this.frameVersion = 0;
         this.format = supportsPngCopy() && location.protocol === 'https:' ? 'image' : 'text';
         this.style = 'snow';
         try {
@@ -3444,11 +3581,11 @@ class ReceiptSharing {
             this.style = button.dataset.style;
             rememberChoice('style', this.style);
             this.updateChoices();
-            this.show();
+            this.show('', this.showingDraft);
         });
         bind({
             'copy-print': () => this.copyCurrentImage(),
-            'thumbnail': () => this.show(),
+            'thumbnail': () => this.show('', !!this.live),
             'view-picture': () => this.show(),
             'copy-picture': () => this.copy(),
             'save-picture': () => this.save(),
@@ -3479,7 +3616,7 @@ class ReceiptSharing {
         this.design = design;
         this.cache = null;
         $('picture-style').hidden = !!design?.art;
-        this.setReceipt(this.receipt);
+        this.display();
     }
 
     async copyCurrentImage() {
@@ -3506,7 +3643,7 @@ class ReceiptSharing {
         const image = this.format === 'image';
         $('copy-print').hidden = !image;
         $('copy-only').hidden = image;
-        $('copy-print').innerHTML = supportsPngCopy() ? icon('copy') + '复制图片' : icon('picture') + '保存图片';
+        this.actions();
         $('template-type').textContent = image ? '图片模版' : '文字模版';
         $('template-toggle').title = image ? '切换到文字模版' : '切换到图片模版';
         this.refreshThumbnail();
@@ -3517,61 +3654,118 @@ class ReceiptSharing {
 
     setReceipt(data) {
         const changed = this.receipt !== data;
+        this.live = null;
         this.receipt = data;
         if (changed) this.onReceipt?.();
-        this.cache = null;
-        $('view-picture').innerHTML = icon('picture') + (data ? '查看图片' : '图片样式');
-        $('copy-only').disabled = $('copy-print').disabled = !data;
-        $('card-content').textContent = data ? this.text(data) : this.design ? this.text(this.sample()) : this.placeholder;
-        if (!data) {
-            $('preview-state').textContent = this.design ? '示例数据 · 未记账' : '充值、更新信息或扣款后生成';
-            $('preview-state').classList.remove('danger');
+        if (changed) this.cache = null;
+        this.display();
+    }
+
+    preview(data, caption, selected) {
+        const previous = this.live;
+        this.caption = caption;
+        if (!previous || Object.keys(data).some(k => data[k] !== previous[k])) {
+            this.live = data;
+            this.display();
         }
+        this.labelOwner(selected);
+    }
+
+    actions() {
+        const previous = !!(this.live && this.receipt);
+        const png = supportsPngCopy();
+        const state = [previous,!!this.receipt,png].join();
+        if (this.actionState === state) return;
+        this.actionState = state;
+        $('view-picture').innerHTML = icon('picture') + (previous ? '上次图片' : this.receipt ? '查看图片' : '图片样式');
+        $('copy-only').disabled = $('copy-print').disabled = !this.receipt;
+        $('copy-only').innerHTML = icon('copy') + (previous ? '复制上次' : '复制文字');
+        $('copy-print').innerHTML = png ? icon('copy') + (previous ? '复制上次' : '复制图片')
+            : icon('picture') + (previous ? '保存上次' : '保存图片');
+        $('copy-only').title = $('copy-print').title = previous ? '仅使用上次已生成的小票' : '仅复制当前小票，不会再次扣款';
+    }
+
+    display() {
+        this.actions();
+        const data = this.live || this.receipt;
+        const text = data ? this.text(data) : this.placeholder;
+        if ($('card-content').textContent !== text) $('card-content').textContent = text;
         this.refreshThumbnail();
     }
 
     labelOwner(selected) {
-        if (!this.receipt) return;
-        const different = selected !== this.receipt.name;
-        $('preview-state').textContent = (different ? '上次模板，非当前老板 · ' : '最近生成 · ') + this.receipt.name;
+        const different = !!this.receipt && selected !== this.receipt.name;
+        const last = this.receipt ? (different ? '上次模板，非当前老板 · ' : '最近生成 · ') + this.receipt.name : '';
+        const message = this.live ? this.caption + (last ? ' · ' + last : '') : last;
+        if ($('preview-state').textContent !== message) $('preview-state').textContent = message;
         $('preview-state').classList.toggle('danger', different);
     }
 
     showText() {
+        this.frameVersion++;
+        cancelAnimationFrame(this.frame);
         if (this.thumbnailUrl) URL.revokeObjectURL(this.thumbnailUrl);
         this.thumbnailUrl = null;
         $('thumbnail').hidden = true;
-        $('thumbnail').replaceChildren();
+        if ($('thumbnail').firstChild) $('thumbnail').replaceChildren();
         $('card-content').hidden = false;
     }
 
     async refreshThumbnail() {
+        if (this.format === 'image' && this.live && !$('receipt-ticket').hidden) {
+            if (this.thumbnailUrl) URL.revokeObjectURL(this.thumbnailUrl);
+            this.thumbnailUrl = null;
+            const version = ++this.frameVersion;
+            cancelAnimationFrame(this.frame);
+            this.frame = requestAnimationFrame(() => this.drawLive(version));
+            return;
+        }
         this.showText();
-        if (!this.receipt) $('preview-state').textContent = this.design || this.format === 'image'
-            ? '示例数据 · 未记账' : '充值、更新信息或扣款后生成';
-        if (this.format !== 'image') return;
+        if (this.format !== 'image' || !this.receipt || $('receipt-ticket').hidden) return;
         const task = this.image();
         try {
             const blob = await task;
-            if (this.cache?.task !== task || this.format !== 'image' || this.thumbnailUrl) return;
+            if (this.live || this.cache?.task !== task || this.format !== 'image' || this.thumbnailUrl) return;
             const img = new Image();
             const url = this.thumbnailUrl = URL.createObjectURL(blob);
             img.alt = this.receipt ? this.text(this.receipt) : '小票排版示例';
             img.src = url;
             await img.decode();
-            if (url !== this.thumbnailUrl) return;
+            if (url !== this.thumbnailUrl || this.live || $('receipt-ticket').hidden) return;
             $('thumbnail').replaceChildren(img);
             $('card-content').hidden = true;
             $('thumbnail').hidden = false;
         } catch {
-            if (this.cache?.task === task) this.showText();
+            if (!this.live && this.cache?.task === task) this.showText();
+        }
+    }
+
+    async drawLive(version) {
+        const art = this.design?.art;
+        try {
+            const photo = art?.photo ? await photoFor(art.photo) : null;
+            if (version !== this.frameVersion || !this.live || $('receipt-ticket').hidden) return;
+            const canvas = this.liveCanvas ||= document.createElement('canvas');
+            // Keep the font environment the same on the first and subsequent frames.
+            if (canvas.parentNode !== $('thumbnail')) $('thumbnail').replaceChildren(canvas);
+            drawReceiptCanvas(canvas, this.live, this.style, art, photo, true);
+            canvas.setAttribute('role', 'img');
+            canvas.setAttribute('aria-label', $('card-content').textContent);
+            $('card-content').hidden = true;
+            $('thumbnail').hidden = false;
+        } catch {
+            if (version === this.frameVersion) this.showText();
         }
     }
 
     // Keep only the last requested render. Never splice live inputs into a retry.
     image() {
         if (this.cache?.style !== this.style) {
-            this.cache = { style: this.style, task: renderPoster(this.receipt || this.sample(), this.style, this.design?.art) };
+            const task = renderPoster(this.receipt || this.sample(), this.style, this.design?.art);
+            this.cache = { style: this.style, task };
+            task.catch(() => {
+                if (this.cache?.task === task) this.cache = null;
+            });
         }
         return this.cache.task;
     }
@@ -3590,13 +3784,15 @@ class ReceiptSharing {
     }
 
     // The blank style preview has no transaction behind it and cannot be sent.
-    async show(message = '') {
+    async show(message = '', draft = false) {
         // Keep the style buttons in place while the new PNG is decoding.
         const body = $('picture-body');
         const previousHeight = body.offsetHeight;
         this.release();
         if (previousHeight) body.style.height = previousHeight + 'px';
-        const sample = !this.receipt;
+        const sample = !this.receipt || Boolean(draft && this.live);
+        this.showingDraft = sample;
+        const data = sample ? this.live : this.receipt;
         $('picture-modal').querySelector('footer').hidden = sample;
         $('picture-title').innerHTML = icon('picture') + (sample ? '图片样式预览' : '扣卡图片');
         const revision = this.revision;
@@ -3608,17 +3804,13 @@ class ReceiptSharing {
         this.hint('正在生成图片…');
         openDialog('picture-modal');
         try {
-            const clubName = $('club-label').textContent;
-            const blob = await (sample && !this.design ? renderPoster({
-                clubName, simpleClubName: clubName.split('·')[0] || clubName,
-                name: '—', projectText: '', dateStr: '样式预览', timeStr: ''
-            }, this.style) : this.image());
+            const blob = await (sample ? renderPoster(data, this.style, this.design?.art) : this.image());
             if (revision !== this.revision) return;
             this.url = URL.createObjectURL(blob);
             preview.src = this.url;
             await preview.decode();
             if (revision !== this.revision) return;
-            preview.alt = sample ? '空白扣卡图样' : this.text(this.receipt);
+            preview.alt = sample && !data?.name && !data?.projectText && !data?.recharge ? '空白扣卡图样' : this.text(data);
             body.replaceChildren(preview);
             body.style.height = '';
             if (sample) return this.hint('仅预览样式。充值、更新信息或扣款后可复制和保存图片。');
@@ -4345,9 +4537,14 @@ class Directory {
             const row = this.rows.get(name) || this.createRow(name);
             if (row !== list.children[index]) list.insertBefore(row, list.children[index] || null);
             const selected = name === this.manager.currentBoss;
-            row.classList.toggle('selected', selected);
             const button = row.firstElementChild;
-            if (button.getAttribute('aria-pressed') !== String(selected)) button.setAttribute('aria-pressed', selected);
+            if (row.isCurrent !== selected) {
+                row.isCurrent = selected;
+                row.classList.toggle('selected', selected);
+                button.setAttribute('aria-pressed', selected);
+            }
+            if (row.account === boss) return;
+            row.account = boss;
             const balance = `余额 ${this.manager.formatMoney(boss.remaining)}`;
             const total = `总充值 ${this.manager.formatMoney(boss.totalRecharge)}`;
             const meta = row.querySelector('small');
@@ -4376,7 +4573,12 @@ class Directory {
     }
 
     filter() {
-        this.matches = this.manager.searchBosses($('boss-search').value);
+        const keyword = $('boss-search').value;
+        if (keyword !== this.keyword || this.searchVersion !== this.manager.searchVersion) {
+            this.matches = this.manager.searchBosses(keyword);
+            this.keyword = keyword;
+            this.searchVersion = this.manager.searchVersion;
+        }
         this.drawRows();
         $('boss-stats').textContent = `搜索到 ${this.matches.length} 位老板`;
         $('boss-list').hidden = !this.matches.length;
@@ -4391,9 +4593,15 @@ class Directory {
     select(name) {
         const boss = this.manager.selectBoss(name);
         if (!boss) return;
-        if ($('boss-search').value && !this.manager.searchBosses($('boss-search').value).includes(name)) $('boss-search').value = '';
-        this.refresh();
+        const keyword = $('boss-search').value;
+        if (keyword) {
+            const matches = this.keyword === keyword && this.searchVersion === this.manager.searchVersion
+                ? this.matches : this.manager.searchBosses(keyword);
+            if (!matches.includes(name)) $('boss-search').value = '';
+        }
         $('co-holder').value = boss.coHolder;
+        this.refresh();
+        this.app.live.select();
         if (this.narrow.matches) {
             if ($('boss-management-content').contains(document.activeElement)) $('boss-management-title').focus({ preventScroll: true });
             this.expand(false);
@@ -4423,7 +4631,10 @@ class Directory {
         if (!result.success) return notify(result.message, true);
         closeDialog();
         this.refresh();
-        if (this.manager.currentBoss === result.boss.name) $('co-holder').value = result.boss.coHolder;
+        if (this.manager.currentBoss === result.boss.name) {
+            $('co-holder').value = result.boss.coHolder;
+            this.app.live.select();
+        }
         notify(result.message);
     }
 
@@ -4434,8 +4645,8 @@ class Directory {
             if (!result.success) return notify(result.message, true);
             if (selected) {
                 $('co-holder').value = '🈚️';
-                $('operation-amount').value = $('operation-project').value = $('vip-note').value = '';
-                this.app.orders.warn();
+                $('exchange-coin').value = $('vip-note').value = '';
+                this.app.orders.clear();
             }
             this.refresh();
             $('boss-search').focus({ preventScroll: true });
@@ -4481,8 +4692,10 @@ class Directory {
                     this.observer?.disconnect();
                 }
             } catch (error) {
-                this.observer?.disconnect();
-                if (more.isConnected) reportFailure(error);
+                if (more.isConnected) {
+                    this.observer?.disconnect();
+                    reportFailure(error);
+                }
             } finally {
                 loading = false;
                 more.disabled = false;
@@ -4679,18 +4892,22 @@ const ownerIndexes = new WeakMap();
 const normalizeOwner = value => value.normalize('NFKC').replace(/[\u200B\uFEFF]/g, '')
     .replace(/^@\s*/, '').trim().replace(/\s+/g, ' ');
 
-// Account rows are replaced after a successful transaction. Reuse lookups
-// across the order list and while typing, never across ledger revisions.
+// Resolve balances through the live directory. Only changes to the identity
+// or membership of the directory require another normalization pass.
 function ownerIndex(manager) {
     const cached = ownerIndexes.get(manager);
-    if (cached && cached.head === manager.head) return cached;
-    const ids = new Map(), names = new Map();
+    if (cached && cached.version === manager.directoryVersion) return cached;
+    const keys = new Map(), names = new Map();
     for (const row of Object.values(manager.bosses)) {
-        ids.set(row.id, row);
+        keys.set(row.id, row.name);
         const key = normalizeOwner(row.name);
         names.set(key, names.has(key) ? null : row.name);
     }
-    const index = { head: manager.head, ids, names };
+    const ids = {
+        get: id => keys.has(id) ? manager.bosses[keys.get(id)] : undefined,
+        has: id => keys.has(id)
+    };
+    const index = { version:manager.directoryVersion, ids, names };
     ownerIndexes.set(manager, index);
     return index;
 }
@@ -4907,6 +5124,17 @@ function batchGroups(batch, manager) {
     return [...groups.values()];
 }
 
+// The preview and the atomic write use the same project order, extras and rounding.
+function batchReceipt(m, g, now, clubName = m.config.clubName) {
+    const complete = !g.problem || (g.orders.every(o => o.isValid) && m.parseMoney(g.amount) !== null);
+    const projectText = complete ? m.previewProjects(g.orders, g.extras.note) : '';
+    const remaining = g.problem ? g.account.remaining : m.roundMoney(g.account.remaining - g.amount);
+    return makeReceipt({
+        boss:{ ...g.account, remaining }, clubName, amountInput:complete ? String(g.amount) : '',
+        vipNoteInput:g.extras.note || '', exchangeCoinInput:g.extras.coin || '', projectText, now
+    });
+}
+
 class BatchLedger {
     constructor(manager) { this.manager = manager; }
 
@@ -4957,27 +5185,21 @@ class BatchLedger {
         const now = new Date();
         const debits = [];
         const receipts = [];
-        const separator = m.currentSeparatorIndex;
-        try {
-            for (const g of groups) {
-                const old = g.account;
-                const before = old.remaining;
-                const after = m.roundMoney(before - g.amount);
-                const project = m.generateMultiProjectText(g.orders.map(o => ({ ...o, note: g.extras.note || o.note })));
-                const receipt = makeReceipt({
-                    boss: { ...old, remaining: after }, clubName: m.config.clubName, amountInput: String(g.amount),
-                    vipNoteInput: g.extras.note || '', exchangeCoinInput: g.extras.coin || '', projectText: project, now
-                });
-                const paid = batch.receipts.push({ id: old.id, receipt }) - 1;
-                for (const i of g.indices) batch.orders[i] = { ...batch.orders[i], paid };
-                delete batch.extras[old.id];
-                debits.push({ old, record: {
-                    type: '消费', amount: g.amount, project, note: g.extras.note || '多项目消费',
-                    timestamp: now.toLocaleString('zh-CN'), before, after
-                } });
-                receipts.push(receipt);
-            }
-        } finally { m.currentSeparatorIndex = separator; }
+        for (const g of groups) {
+            const old = g.account;
+            const before = old.remaining;
+            const after = m.roundMoney(before - g.amount);
+            const receipt = batchReceipt(m, g, now);
+            const project = receipt.projectText;
+            const paid = batch.receipts.push({ id: old.id, receipt }) - 1;
+            for (const i of g.indices) batch.orders[i] = { ...batch.orders[i], paid };
+            delete batch.extras[old.id];
+            debits.push({ old, record: {
+                type: '消费', amount: g.amount, project, note: g.extras.note || '多项目消费',
+                timestamp: now.toLocaleString('zh-CN'), before, after
+            } });
+            receipts.push(receipt);
+        }
         await this.save(batch, debits);
         return receipts;
     }
@@ -5243,14 +5465,15 @@ class OrderPanel {
             'home-team': () => work.copy(this.totals.teamText, '团抽')
         });
         on('operation-project', 'input', () => this.manual());
-        on('operation-amount', 'input', () => this.manual());
-        on('copy-format', 'click', () => this.renderRows());
     }
 
     manual() {
         const batch = !!this.work.ledger.current;
         const useBatch = batch && !this.manager.currentProjects.length &&
             !$('operation-amount').value && !$('operation-project').value.trim();
+        if (this.hasBatch === batch && this.useBatch === useBatch) return;
+        this.hasBatch = batch;
+        this.useBatch = useBatch;
         $('copy-and-consume-btn').hidden = useBatch;
         $('show-batch').hidden = !useBatch;
         $('clear-all-inputs-btn').lastChild.textContent = batch ? '清空输入' : '全部清除';
@@ -5263,6 +5486,9 @@ class OrderPanel {
         const batch = this.work.ledger.current;
         this.batch = batch;
         this.head = this.manager.head;
+        const currentOrders = this.orders;
+        const currentTotals = this.totals;
+        this.orders = null;
         this.groups = new Map();
         this.manual();
         $('home-end').hidden = true;
@@ -5297,7 +5523,8 @@ class OrderPanel {
             caption.textContent = '粘贴后自动汇总陪陪到手与团抽';
             return;
         }
-        const data = this.totals = settlementFor(orders);
+        this.orders = orders;
+        const data = this.totals = currentOrders === orders && currentTotals ? currentTotals : settlementFor(orders);
         const pay = data.issues.length ? '到手待核对' : `${data.people.length} 人到手 ¥${payText(data.pay)}`;
         const team = data.teamReady ? '团抽 ¥' + payText(data.fee) : '团抽待补';
         const label = batch ? '本批' : this.work.singlePaid ? '上次' : '当前';
@@ -5312,7 +5539,7 @@ class OrderPanel {
         const retry = image ? '复制图片' : '复制文字';
         const limit = 4;
         $('home-note').hidden = !entries.some(g => !g.receipt && g.account);
-        $('home-debits').innerHTML = entries.slice(0, limit).map(g => {
+        const html = entries.slice(0, limit).map(g => {
             const paid = !!g.receipt;
             const title = escapeHTML(g.name);
             const action = paid ? retry : g.problem ? (g.account ? '去核对' : '去匹配') : debit;
@@ -5327,6 +5554,10 @@ class OrderPanel {
                     aria-label="${title} ${action}">${action}</button>
             </div>`;
         }).join('');
+        if (html !== this.lastRows) {
+            this.lastRows = html;
+            $('home-debits').innerHTML = html;
+        }
         $('home-more').hidden = entries.length <= limit;
         $('home-more').textContent = '查看全部 ' + entries.length + ' 组并搜索';
     }
@@ -5341,6 +5572,7 @@ class OrderPanel {
         const group = this.groups.get(row.dataset.ownerKey);
         if (!group) return;
         if (event.target.closest('[data-info]') || group.problem) {
+            if (!group.receipt && group.account) this.work.app.live.select(group.account.id);
             this.work.open();
             const details = $('debit-groups').querySelector(`details[data-key="${group.key}"]`);
             details.open = true;
@@ -5377,6 +5609,7 @@ class Workbench {
         this.app = app;
         this.manager = app.manager;
         this.ledger = new BatchLedger(this.manager);
+        this.reports = new WeakMap();
         this.mode = 'common';
         this.home = new OrderPanel(this);
         this.reset();
@@ -5418,6 +5651,7 @@ class Workbench {
             'bind-list': e => this.bindAccount(e),
             'save-extra': async () => {
                 await this.ledger.setExtras(this.extraAccount, $('extra-note').value, $('extra-coin').value);
+                this.app.live.select(this.extraAccount.id);
                 closeDialog();
                 this.drawGroups();
             }
@@ -5425,7 +5659,7 @@ class Workbench {
         on('bind-search', 'input', () => this.drawMatches());
         on('group-search', 'input', () => this.filterGroups());
         on('work-modal', 'dismiss', () => {
-            this.data = this.report = this.previewOrders = this.groups = null;
+            this.paySource = this.data = this.report = this.previewOrders = this.groups = null;
             $('debit-groups').replaceChildren();
             $('pay-results').replaceChildren();
         });
@@ -5521,7 +5755,8 @@ class Workbench {
 
     drawGroups() {
         const batch = this.ledger.current;
-        this.groups = batchGroups(batch, this.manager);
+        this.groups = batch === this.home.batch && this.home.head === this.manager.head && this.home.groups.size
+            ? [...this.home.groups.values()] : batchGroups(batch, this.manager);
         const pending = this.groups.filter(g => !g.receipt);
         const image = this.app.sharing.format === 'image';
         for (const button of $('batch-format').children) {
@@ -5569,7 +5804,6 @@ class Workbench {
         $('group-search').hidden = this.groups.length <= 4;
         if ($('group-search').hidden) $('group-search').value = '';
         this.filterGroups();
-        this.home.renderRows();
     }
 
     filterGroups() {
@@ -5643,6 +5877,7 @@ class Workbench {
         if (!button) return;
         const account = this.manager.findBossByName(button.dataset.name);
         await this.ledger.edit(this.bindIndex, account.id);
+        this.app.live.select(account.id);
         closeDialog();
         this.drawGroups();
     }
@@ -5666,6 +5901,7 @@ class Workbench {
 
     async charge(key, expected) {
         if (this.manager.busy) return;
+        const previewOwner = this.app.sharing.live?.name || this.manager.currentBoss;
         const image = this.app.sharing.format === 'image';
         const pending = this.ledger.debit(key, expected);
         const clipboard = key && this.manager.busy && (!image || supportsPngCopy())
@@ -5678,7 +5914,11 @@ class Workbench {
         }
         this.app.directory.refresh();
         if ($('work-modal').open) this.drawGroups();
-        if (!key) return notify('已扣款，生成 ' + receipts.length + ' 张模板，可分别复制');
+        if (!key) {
+            const selected = receipts.find(r => r.name === previewOwner);
+            if (selected) this.app.present(selected);
+            return notify('已扣款，生成 ' + receipts.length + ' 张模板，可分别复制');
+        }
         const [receipt] = receipts;
         this.app.present(receipt);
         await this.app.sharing.afterDebit(clipboard, image, receipt.name + ' ¥' + receipt.expense);
@@ -5763,10 +6003,17 @@ class Workbench {
 
     renderPay() {
         const orders = this.previewOrders || this.ledger.current.orders;
-        const data = this.data ||= settlementFor(orders);
+        // A committed order list is replaced on append, edit, removal or debit.
+        // Reuse its exact totals across tabs without retaining closed batches.
+        const data = this.data = orders === this.home.orders ? this.home.totals :
+            this.paySource === orders && this.data ? this.data : settlementFor(orders);
+        this.paySource = orders;
         if (!data.issues.length) data.smart ||= smartSettlement(orders, data.people);
         $('smart-status').textContent = data.smart && orders.length ? '智能方案 · ' + data.smart.labor + ' 劳动力' : '';
-        const report = this.report = settlementReport(orders, data, this.mode);
+        let reports = this.reports.get(data);
+        if (!reports) this.reports.set(data, reports = new Map());
+        if (!reports.has(this.mode)) reports.set(this.mode, settlementReport(orders, data, this.mode));
+        const report = this.report = reports.get(this.mode);
         const blocked = data.issues.length > 0;
         for (const button of $('pay-modes').children) button.setAttribute('aria-pressed', button.dataset.mode === this.mode);
         $('pay-totals').innerHTML = workMetrics([['订单', orders.length], ['陪陪', blocked ? '待核对' : data.people.length],
@@ -5902,7 +6149,8 @@ class Orders {
         // Custom labels can look exactly like incoming order fields. A complete
         // match to an existing receipt may select its owner, never add an order.
         const source = text.trim().replace(/\r\n?/g, '\n');
-        const receipts = new Set([this.app.sharing.receipt, ...(this.manager.batch?.receipts || []).map(r => r.receipt)]);
+        const saved = this.manager.batch?.receipts;
+        const receipts = new Set([this.app.sharing.receipt, ...(Array.isArray(saved) ? saved.map(r => r?.receipt) : [])]);
         const owners = new Set();
         for (const receipt of receipts) {
             if (!receipt || !source.includes(receipt.name) || !source.includes(receipt.dateStr) || !source.includes(receipt.timeStr)) continue;
@@ -6114,10 +6362,7 @@ class Orders {
     }
 
     buildExtractProjectPreview(result) {
-        const settings = this.manager.config.separatorSettings;
-        const separator = settings.mode === 'single' ? settings.singleSeparator : (settings.multipleSeparators[0] || '🪻');
-        const sweetPart = result.note && result.note.includes('甜蜜') ? '甜蜜' : '';
-        return `${separator}${result.peiwanNames.join(' ')}${sweetPart}${result.duration || ''}${result.projectType} ${result.amount}`;
+        return this.manager.previewProjects([result]).slice(1);
     }
 
     renderExtractResult(result, bossMatch) {
@@ -6249,19 +6494,20 @@ class Orders {
         }
     }
 
-    clear() {
+    clear(keepReceipt = false) {
         this.manager.clearCurrentProjects();
         $('operation-project').value = '';
-        this.render(true);
+        this.render(true, keepReceipt);
     }
 
-    render(syncAmount = false) {
+    render(syncAmount = false, keepReceipt = false) {
         const projects = this.manager.currentProjects;
         this.app.work?.singles(projects.map(p => this.sourceOrders.get(p)).filter(Boolean));
         const total = this.manager.getCurrentProjectsTotal();
         if (syncAmount) $('operation-amount').value = total || '';
         this.warn();
         this.projectText();
+        if (!keepReceipt && (syncAmount || projects.length || this.app.sharing.live)) this.app.live?.select();
         $('multi-project-container').hidden = !projects.length;
         $('multi-project-total').textContent = this.manager.formatMoney(total);
         const mode = this.manager.config.separatorSettings.mode === 'single' ? '统一表情包' : '逐个表情包';
@@ -6549,14 +6795,13 @@ class Backup {
         closeDialog();
         this.app.sharing.setReceipt(null);
         this.app.work.reset();
-        this.app.orders.clear();
         $('vip-note').value = $('exchange-coin').value = '';
+        $('co-holder').value = manager.currentBoss ? manager.bosses[manager.currentBoss].coHolder : '🈚️';
+        this.app.orders.clear();
         this.app.renderClub();
         $('boss-search').value = '';
         this.app.directory.refresh();
         this.app.directory.expand(true);
-        $('co-holder').value = manager.currentBoss ? manager.bosses[manager.currentBoss].coHolder : '🈚️';
-        this.app.orders.render();
         const { bossCount, recordCount } = manager.getDataStats();
         notify(`数据导入成功：${bossCount} 位老板 / ${recordCount} 条记录`);
     }
@@ -6590,12 +6835,14 @@ class ClubCardApp {
         this.renderClub();
         this.studio = new ReceiptStudio(this);
         await this.studio.load();
+        this.live = new LiveReceipt(this);
         this.directory.refresh();
         this.bindEvents();
         this.watchWrites();
         $('startup').hidden = true;
         for (const area of document.querySelectorAll('body > header, main, body > footer')) area.hidden = false;
         this.saved();
+        this.live.sync();
         if (m.migrated) notify(`已迁移 ${m.head.bossCount} 位老板、${m.head.recordCount} 条记录，旧版原件已保留`);
         return true;
     }
@@ -6650,12 +6897,14 @@ class ClubCardApp {
         };
     }
 
-    saved() {
+    saved(type) {
         const state = $('storage-state');
         state.classList.remove('danger');
         state.innerHTML = '<i></i>本机账本 · 已保存';
         if (this.manager.markerUnavailable) state.textContent = '已保存到数据库，浏览器限制了迁移标记写入';
-        this.work?.home.render();
+        if (type === 'config') this.work.home.head = this.manager.head;
+        else this.work?.home.render();
+        if (type === 'batch' || (this.manager.batch && this.sharing.live && type !== 'config')) this.live.sync();
     }
 
     watchWrites() {
@@ -6665,7 +6914,7 @@ class ClubCardApp {
             frozen = busy && type !== 'config';
             document.body.setAttribute('aria-busy', String(busy));
             if (busy) $('storage-state').textContent = '正在保存…';
-            else if (committed) this.saved();
+            else if (committed) this.saved(type);
             else {
                 $('storage-state').classList.add('danger');
                 $('storage-state').textContent = '本次未保存，请查看提示';
@@ -6706,14 +6955,18 @@ class ClubCardApp {
             'copy-and-consume-btn': () => this.copyAndConsume(),
             'copy-only': async () => {
                 const copied = await this.copyCardToClipboard();
-                if (!copied) this.sharing.showText();
+                if (!copied) {
+                    if (this.sharing.receipt && this.sharing.live) {
+                        this.work.showText(this.sharing.text(this.sharing.receipt), '上次生成的小票');
+                    } else this.sharing.showText();
+                }
                 notify(copied ? '模板已复制，未扣款' : '复制失败，请手动复制模板', !copied);
             },
             'recharge-btn': () => this.recharge(),
             'update-info-btn': () => this.updateBossInfo(),
             'clear-all-inputs-btn': () => {
-                this.orders.clear();
                 $('vip-note').value = $('exchange-coin').value = '';
+                this.orders.clear();
                 notify('已清除所有消费/充值输入框内容');
             }
         });
@@ -6735,9 +6988,10 @@ class ClubCardApp {
 
     renderClub() {
         const { locked, clubName, autoLock } = this.manager.config;
+        const changed = $('club-label').textContent !== clubName || $('club-name').value !== clubName;
         $('club-name').value = $('club-label').textContent = clubName;
-        if (this.studio && !this.sharing.receipt) {
-            this.sharing.setReceipt(null);
+        if (changed && this.live) {
+            this.live.sync();
             this.studio.showSource();
         }
         $('club-name').disabled = locked;
@@ -6799,7 +7053,7 @@ class ClubCardApp {
         const pending = this.sharing.afterDebit(clipboard, image, result.message);
         $('vip-note').value = '';
         const settled = this.work.singleOrders;
-        this.orders.clear();
+        this.orders.clear(true);
         this.work.singles(settled, true);
         this.directory.refresh();
         await pending;
@@ -6824,6 +7078,7 @@ class ClubCardApp {
     }
 
     present(data) {
+        this.live.hold();
         const receipt = $('card-content');
         this.sharing.setReceipt(data);
         receipt.scrollTop = 0;
@@ -6833,7 +7088,10 @@ class ClubCardApp {
         }
     }
 
-    copyCardToClipboard() { return copyText($('card-content').textContent); }
+    copyCardToClipboard() {
+        const { sharing } = this;
+        return sharing.receipt ? copyText(sharing.text(sharing.receipt)) : false;
+    }
 }
 
 window.app = new ClubCardApp();

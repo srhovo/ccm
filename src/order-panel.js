@@ -18,14 +18,15 @@ class OrderPanel {
             'home-team': () => work.copy(this.totals.teamText, '团抽')
         });
         on('operation-project', 'input', () => this.manual());
-        on('operation-amount', 'input', () => this.manual());
-        on('copy-format', 'click', () => this.renderRows());
     }
 
     manual() {
         const batch = !!this.work.ledger.current;
         const useBatch = batch && !this.manager.currentProjects.length &&
             !$('operation-amount').value && !$('operation-project').value.trim();
+        if (this.hasBatch === batch && this.useBatch === useBatch) return;
+        this.hasBatch = batch;
+        this.useBatch = useBatch;
         $('copy-and-consume-btn').hidden = useBatch;
         $('show-batch').hidden = !useBatch;
         $('clear-all-inputs-btn').lastChild.textContent = batch ? '清空输入' : '全部清除';
@@ -38,6 +39,9 @@ class OrderPanel {
         const batch = this.work.ledger.current;
         this.batch = batch;
         this.head = this.manager.head;
+        const currentOrders = this.orders;
+        const currentTotals = this.totals;
+        this.orders = null;
         this.groups = new Map();
         this.manual();
         $('home-end').hidden = true;
@@ -72,7 +76,8 @@ class OrderPanel {
             caption.textContent = '粘贴后自动汇总陪陪到手与团抽';
             return;
         }
-        const data = this.totals = settlementFor(orders);
+        this.orders = orders;
+        const data = this.totals = currentOrders === orders && currentTotals ? currentTotals : settlementFor(orders);
         const pay = data.issues.length ? '到手待核对' : `${data.people.length} 人到手 ¥${payText(data.pay)}`;
         const team = data.teamReady ? '团抽 ¥' + payText(data.fee) : '团抽待补';
         const label = batch ? '本批' : this.work.singlePaid ? '上次' : '当前';
@@ -87,7 +92,7 @@ class OrderPanel {
         const retry = image ? '复制图片' : '复制文字';
         const limit = 4;
         $('home-note').hidden = !entries.some(g => !g.receipt && g.account);
-        $('home-debits').innerHTML = entries.slice(0, limit).map(g => {
+        const html = entries.slice(0, limit).map(g => {
             const paid = !!g.receipt;
             const title = escapeHTML(g.name);
             const action = paid ? retry : g.problem ? (g.account ? '去核对' : '去匹配') : debit;
@@ -102,6 +107,10 @@ class OrderPanel {
                     aria-label="${title} ${action}">${action}</button>
             </div>`;
         }).join('');
+        if (html !== this.lastRows) {
+            this.lastRows = html;
+            $('home-debits').innerHTML = html;
+        }
         $('home-more').hidden = entries.length <= limit;
         $('home-more').textContent = '查看全部 ' + entries.length + ' 组并搜索';
     }
@@ -116,6 +125,7 @@ class OrderPanel {
         const group = this.groups.get(row.dataset.ownerKey);
         if (!group) return;
         if (event.target.closest('[data-info]') || group.problem) {
+            if (!group.receipt && group.account) this.work.app.live.select(group.account.id);
             this.work.open();
             const details = $('debit-groups').querySelector(`details[data-key="${group.key}"]`);
             details.open = true;

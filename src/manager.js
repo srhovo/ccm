@@ -4,6 +4,8 @@ class BossManager extends CardData {
         this.currentProjects = [];
         this.currentSeparatorIndex = 0;
         this.initials = new WeakMap();
+        this.searchFields = new WeakMap();
+        this.letterCache = new Map();
         this.collator = new Intl.Collator('zh-CN-u-co-pinyin');
     }
 
@@ -32,18 +34,28 @@ class BossManager extends CardData {
     }
 
     searchBosses(keyword) {
-        if (!keyword.trim()) return Object.keys(this.bosses);
-        const lowerKeyword = keyword.toLowerCase();
-        return Object.keys(this.bosses).filter(bossName => {
-            const boss = this.bosses[bossName];
-            if (bossName.toLowerCase().includes(lowerKeyword) ||
-                this.initialsFor(boss).includes(lowerKeyword) ||
-                (boss.coHolder && boss.coHolder.toLowerCase().includes(lowerKeyword)) ||
-                (boss.notes && boss.notes.toLowerCase().includes(lowerKeyword))) {
-                return true;
+        if (this.nameVersion !== this.directoryVersion) {
+            this.names = Object.keys(this.bosses);
+            this.nameVersion = this.directoryVersion;
+            this.lastSearch = null;
+        }
+        if (!keyword.trim()) return this.names.slice();
+        const query = keyword.toLowerCase();
+        const last = this.lastSearch;
+        const source = last?.version === this.searchVersion && query.startsWith(last.query) ? last.matches : this.names;
+        const pinyin = /^[a-z0-9]+$/.test(query);
+        const matches = source.filter(name => {
+            const boss = this.bosses[name];
+            let fields = this.searchFields.get(boss);
+            if (!fields) {
+                fields = [name.toLowerCase(),boss.coHolder.toLowerCase(),boss.notes.toLowerCase()];
+                this.searchFields.set(boss,fields);
             }
-            return false;
+            return fields[0].includes(query) || fields[1].includes(query) || fields[2].includes(query)
+                || (pinyin && this.initialsFor(boss).includes(query));
         });
+        this.lastSearch = {query,matches,version:this.searchVersion};
+        return matches.slice();
     }
 
     getPinyinFirstLetters(name) {
@@ -52,8 +64,10 @@ class BossManager extends CardData {
         return Array.from(String(name || '')).map(char => {
             if (/[a-z0-9]/i.test(char)) return char.toLowerCase();
             if (!/[\u3400-\u9fff]/.test(char)) return '';
+            if (this.letterCache.has(char)) return this.letterCache.get(char);
             for (let index = boundaries.length - 1; index >= 0; index -= 1) {
                 if (this.collator.compare(char, boundaries[index]) >= 0) {
+                    this.letterCache.set(char, initials[index]);
                     return initials[index];
                 }
             }
@@ -331,8 +345,7 @@ class BossManager extends CardData {
         this.currentSeparatorIndex = 0;
     }
 
-    generateSingleProjectText(peiwanNames, projectType, duration = "", amount = 0, note = "") {
-        const separator = this.getCurrentSeparator();
+    generateSingleProjectText(peiwanNames, projectType, duration = "", amount = 0, note = "", separator = this.getCurrentSeparator()) {
         const isSweet = note && note.includes("甜蜜");
         const peiwanPart = peiwanNames.join(" ");
         const durationPart = duration ? duration : "";
@@ -340,19 +353,22 @@ class BossManager extends CardData {
         return `${separator}${peiwanPart}${sweetPart}${durationPart}${projectType} ${amount}`;
     }
 
+    previewProjects(projects, note) {
+        if (!projects?.length) return '';
+        const settings = this.config.separatorSettings;
+        const sequence = settings.mode === 'single' ? [settings.singleSeparator] : settings.multipleSeparators;
+        return '\n' + projects.map((p,i) => {
+            const separator = sequence.length ? sequence[i % sequence.length] : '🪻';
+            return this.generateSingleProjectText(p.peiwanNames, p.projectType, p.duration, p.amount, note || p.note, separator);
+        }).join('\n');
+    }
+
     generateMultiProjectText(projects) {
         if (!projects || projects.length === 0) return "";
-        this.resetSeparatorIndex();
-        const projectLines = projects.map(project => {
-            return this.generateSingleProjectText(
-                project.peiwanNames,
-                project.projectType,
-                project.duration,
-                project.amount,
-                project.note
-            );
-        });
-        return "\n" + projectLines.join("\n");
+        const s = this.config.separatorSettings;
+        this.currentSeparatorIndex = s.mode === 'multiple' && s.multipleSeparators.length
+            ? projects.length % s.multipleSeparators.length : 0;
+        return this.previewProjects(projects);
     }
 
     extractOrderInfo(text) {
@@ -421,10 +437,9 @@ class BossManager extends CardData {
     }
 
     getCurrentProjectsTotal() {
-        return this.roundMoney(this.currentProjects.reduce((total, project) => {
-            const amount = this.parseMoney(project.amount, { allowZero: true });
-            return total + (amount === null ? 0 : amount);
-        }, 0)) || 0;
+        let cents = 0;
+        for (const project of this.currentProjects) cents += Math.round(project.amount * 100);
+        return Number.isSafeInteger(cents) ? cents / 100 : 0;
     }
 
     getCurrentProjectsCount() {

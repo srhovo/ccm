@@ -42,12 +42,15 @@ async function matching(page) {
         await page.evaluate(t => { window.pasteText = t; }, text);
         await page.click('#paste-order-btn');
     };
-    const owner = await page.evaluate(() => {
+    await page.evaluate(() => {
         app.selectBoss('小满');
         app.generateCard();
         app.selectBoss('星星');
-        return $('card-content').textContent;
     });
+    assert.match(await page.textContent('#card-content'), /会员：星星/);
+    await page.click('#copy-only');
+    const owner = await page.evaluate(() => copies.at(-1));
+    assert.match(owner, /会员：小满/);
     const before = await page.evaluate(() => app.manager.exportData());
     await page.evaluate(t => { window.pasteText = t; }, owner);
     await page.click('#paste-template');

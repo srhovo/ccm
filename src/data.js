@@ -1,6 +1,8 @@
 class CardData {
     constructor() {
         this.bosses = Object.create(null);
+        this.directoryVersion = 0;
+        this.searchVersion = 0;
         this.currentBoss = null;
         this.lastImportError = '';
         this.config = {
@@ -267,6 +269,12 @@ class CardData {
     }
 
     accept({ head, bosses, row, rows, batch }, old) {
+        // Account identity changes invalidate the name/id map. Ordinary balance
+        // writes, settings and batch appends leave the search vocabulary intact.
+        if (bosses || old?.name !== row?.name) this.directoryVersion++;
+        if (bosses || old?.name !== row?.name || old?.coHolder !== row?.coHolder || old?.notes !== row?.notes) {
+            this.searchVersion++;
+        }
         if (batch !== undefined) this.batch = batch;
         if (rows) for (const updated of rows) this.bosses[updated.name] = updated;
         this.head = head;

@@ -27,18 +27,22 @@ const ownerIndexes = new WeakMap();
 const normalizeOwner = value => value.normalize('NFKC').replace(/[\u200B\uFEFF]/g, '')
     .replace(/^@\s*/, '').trim().replace(/\s+/g, ' ');
 
-// Account rows are replaced after a successful transaction. Reuse lookups
-// across the order list and while typing, never across ledger revisions.
+// Resolve balances through the live directory. Only changes to the identity
+// or membership of the directory require another normalization pass.
 function ownerIndex(manager) {
     const cached = ownerIndexes.get(manager);
-    if (cached && cached.head === manager.head) return cached;
-    const ids = new Map(), names = new Map();
+    if (cached && cached.version === manager.directoryVersion) return cached;
+    const keys = new Map(), names = new Map();
     for (const row of Object.values(manager.bosses)) {
-        ids.set(row.id, row);
+        keys.set(row.id, row.name);
         const key = normalizeOwner(row.name);
         names.set(key, names.has(key) ? null : row.name);
     }
-    const index = { head: manager.head, ids, names };
+    const ids = {
+        get: id => keys.has(id) ? manager.bosses[keys.get(id)] : undefined,
+        has: id => keys.has(id)
+    };
+    const index = { version:manager.directoryVersion, ids, names };
     ownerIndexes.set(manager, index);
     return index;
 }

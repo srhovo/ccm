@@ -23,7 +23,11 @@ async function scenario(page) {
             out[step] = {
                 backup: await data.exportData(),
                 clipboard: copies.slice(),
-                card: $('card-content').textContent,
+                // Compare the immutable receipt, not the newly introduced
+                // uncommitted draft (whose rendering is tested in live.cjs).
+                card: app.live && app.sharing.live
+                    ? app.sharing.receipt ? app.sharing.text(app.sharing.receipt) : app.sharing.placeholder
+                    : $('card-content').textContent,
                 fields: ['operation-amount', 'operation-project', 'vip-note', 'co-holder', 'exchange-coin'].map(id => $(id).value),
                 projects: JSON.stringify(data.currentProjects),
                 selected: data.currentBoss

@@ -16,6 +16,7 @@ class Workbench {
         this.app = app;
         this.manager = app.manager;
         this.ledger = new BatchLedger(this.manager);
+        this.reports = new WeakMap();
         this.mode = 'common';
         this.home = new OrderPanel(this);
         this.reset();
@@ -57,6 +58,7 @@ class Workbench {
             'bind-list': e => this.bindAccount(e),
             'save-extra': async () => {
                 await this.ledger.setExtras(this.extraAccount, $('extra-note').value, $('extra-coin').value);
+                this.app.live.select(this.extraAccount.id);
                 closeDialog();
                 this.drawGroups();
             }
@@ -64,7 +66,7 @@ class Workbench {
         on('bind-search', 'input', () => this.drawMatches());
         on('group-search', 'input', () => this.filterGroups());
         on('work-modal', 'dismiss', () => {
-            this.data = this.report = this.previewOrders = this.groups = null;
+            this.paySource = this.data = this.report = this.previewOrders = this.groups = null;
             $('debit-groups').replaceChildren();
             $('pay-results').replaceChildren();
         });
@@ -160,7 +162,8 @@ class Workbench {
 
     drawGroups() {
         const batch = this.ledger.current;
-        this.groups = batchGroups(batch, this.manager);
+        this.groups = batch === this.home.batch && this.home.head === this.manager.head && this.home.groups.size
+            ? [...this.home.groups.values()] : batchGroups(batch, this.manager);
         const pending = this.groups.filter(g => !g.receipt);
         const image = this.app.sharing.format === 'image';
         for (const button of $('batch-format').children) {
@@ -208,7 +211,6 @@ class Workbench {
         $('group-search').hidden = this.groups.length <= 4;
         if ($('group-search').hidden) $('group-search').value = '';
         this.filterGroups();
-        this.home.renderRows();
     }
 
     filterGroups() {
@@ -282,6 +284,7 @@ class Workbench {
         if (!button) return;
         const account = this.manager.findBossByName(button.dataset.name);
         await this.ledger.edit(this.bindIndex, account.id);
+        this.app.live.select(account.id);
         closeDialog();
         this.drawGroups();
     }
@@ -305,6 +308,7 @@ class Workbench {
 
     async charge(key, expected) {
         if (this.manager.busy) return;
+        const previewOwner = this.app.sharing.live?.name || this.manager.currentBoss;
         const image = this.app.sharing.format === 'image';
         const pending = this.ledger.debit(key, expected);
         const clipboard = key && this.manager.busy && (!image || supportsPngCopy())
@@ -317,7 +321,11 @@ class Workbench {
         }
         this.app.directory.refresh();
         if ($('work-modal').open) this.drawGroups();
-        if (!key) return notify('已扣款，生成 ' + receipts.length + ' 张模板，可分别复制');
+        if (!key) {
+            const selected = receipts.find(r => r.name === previewOwner);
+            if (selected) this.app.present(selected);
+            return notify('已扣款，生成 ' + receipts.length + ' 张模板，可分别复制');
+        }
         const [receipt] = receipts;
         this.app.present(receipt);
         await this.app.sharing.afterDebit(clipboard, image, receipt.name + ' ¥' + receipt.expense);
@@ -402,10 +410,17 @@ class Workbench {
 
     renderPay() {
         const orders = this.previewOrders || this.ledger.current.orders;
-        const data = this.data ||= settlementFor(orders);
+        // A committed order list is replaced on append, edit, removal or debit.
+        // Reuse its exact totals across tabs without retaining closed batches.
+        const data = this.data = orders === this.home.orders ? this.home.totals :
+            this.paySource === orders && this.data ? this.data : settlementFor(orders);
+        this.paySource = orders;
         if (!data.issues.length) data.smart ||= smartSettlement(orders, data.people);
         $('smart-status').textContent = data.smart && orders.length ? '智能方案 · ' + data.smart.labor + ' 劳动力' : '';
-        const report = this.report = settlementReport(orders, data, this.mode);
+        let reports = this.reports.get(data);
+        if (!reports) this.reports.set(data, reports = new Map());
+        if (!reports.has(this.mode)) reports.set(this.mode, settlementReport(orders, data, this.mode));
+        const report = this.report = reports.get(this.mode);
         const blocked = data.issues.length > 0;
         for (const button of $('pay-modes').children) button.setAttribute('aria-pressed', button.dataset.mode === this.mode);
         $('pay-totals').innerHTML = workMetrics([['订单', orders.length], ['陪陪', blocked ? '待核对' : data.people.length],

@@ -98,7 +98,8 @@ class Orders {
         // Custom labels can look exactly like incoming order fields. A complete
         // match to an existing receipt may select its owner, never add an order.
         const source = text.trim().replace(/\r\n?/g, '\n');
-        const receipts = new Set([this.app.sharing.receipt, ...(this.manager.batch?.receipts || []).map(r => r.receipt)]);
+        const saved = this.manager.batch?.receipts;
+        const receipts = new Set([this.app.sharing.receipt, ...(Array.isArray(saved) ? saved.map(r => r?.receipt) : [])]);
         const owners = new Set();
         for (const receipt of receipts) {
             if (!receipt || !source.includes(receipt.name) || !source.includes(receipt.dateStr) || !source.includes(receipt.timeStr)) continue;
@@ -310,10 +311,7 @@ class Orders {
     }
 
     buildExtractProjectPreview(result) {
-        const settings = this.manager.config.separatorSettings;
-        const separator = settings.mode === 'single' ? settings.singleSeparator : (settings.multipleSeparators[0] || '🪻');
-        const sweetPart = result.note && result.note.includes('甜蜜') ? '甜蜜' : '';
-        return `${separator}${result.peiwanNames.join(' ')}${sweetPart}${result.duration || ''}${result.projectType} ${result.amount}`;
+        return this.manager.previewProjects([result]).slice(1);
     }
 
     renderExtractResult(result, bossMatch) {
@@ -445,19 +443,20 @@ class Orders {
         }
     }
 
-    clear() {
+    clear(keepReceipt = false) {
         this.manager.clearCurrentProjects();
         $('operation-project').value = '';
-        this.render(true);
+        this.render(true, keepReceipt);
     }
 
-    render(syncAmount = false) {
+    render(syncAmount = false, keepReceipt = false) {
         const projects = this.manager.currentProjects;
         this.app.work?.singles(projects.map(p => this.sourceOrders.get(p)).filter(Boolean));
         const total = this.manager.getCurrentProjectsTotal();
         if (syncAmount) $('operation-amount').value = total || '';
         this.warn();
         this.projectText();
+        if (!keepReceipt && (syncAmount || projects.length || this.app.sharing.live)) this.app.live?.select();
         $('multi-project-container').hidden = !projects.length;
         $('multi-project-total').textContent = this.manager.formatMoney(total);
         const mode = this.manager.config.separatorSettings.mode === 'single' ? '统一表情包' : '逐个表情包';

@@ -1,16 +1,20 @@
 // Logical width is 1080. Measure and wrap every value before allocating the
 // bitmap. Very long receipts get a smaller bitmap or a full-text fallback.
-function posterTools(ctx) {
-    const segmenter = typeof Intl.Segmenter === 'function'
+const posterSegmenter = typeof Intl.Segmenter === 'function'
         ? new Intl.Segmenter('zh', { granularity: 'grapheme' }) : null;
+function posterTools(ctx) {
+    const segmenter = posterSegmenter;
     const font = (size, weight) => weight + ' ' + size + 'px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif';
     function wrap(value, width, size, weight) {
         const lines = [];
         ctx.font = font(size, weight);
         for (const paragraph of value.split(/\r\n?|\n/)) {
+            // Simple ASCII and CJK have no combining sequences. Keep the exact
+            // prefix measurements used by exported receipts, including spaces.
+            const split = segmenter && /[^\x20-\x7e\u4e00-\u9fff]/.test(paragraph);
             let line = '';
-            for (const item of segmenter ? segmenter.segment(paragraph) : paragraph) {
-                const part = segmenter ? item.segment : item;
+            for (const item of split ? segmenter.segment(paragraph) : paragraph) {
+                const part = split ? item.segment : item;
                 if (line && ctx.measureText(line + part).width > width) {
                     lines.push(line);
                     line = '';
@@ -119,21 +123,32 @@ function drawPoster(ctx, layout, theme) {
     }
 }
 
-async function renderPoster(data, style, art = null) {
+// A live frame paints to an existing canvas. Only exports need PNG encoding.
+function drawReceiptCanvas(canvas, data, style, art, photo, preview = false) {
     const theme = cardThemes[style];
-    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d', { alpha: false });
+    if (!ctx) throw new Error('无法创建画布');
+    const layout = art ? planArtwork(ctx, data, art) : planPoster(ctx, data, theme);
+    const scale = Math.min(preview ? .75 : 1, 8192 / layout.height);
+    if (scale < .5) throw new RangeError('图片内容过长');
+    const width = Math.ceil(1080 * scale), height = Math.ceil(layout.height * scale);
+    if (canvas.width !== width) canvas.width = width;
+    if (canvas.height !== height) canvas.height = height;
+    // A fractional last row may only be partially covered on a reused frame.
+    if (preview) ctx.clearRect(0, 0, width, height);
+    ctx.save();
     try {
-        const ctx = canvas.getContext('2d', { alpha: false });
-        if (!ctx) throw new Error('无法创建画布');
-        const layout = art ? planArtwork(ctx, data, art) : planPoster(ctx, data, theme);
-        const photo = art?.photo ? await photoFor(art.photo) : null;
-        const scale = Math.min(1, 8192 / layout.height);
-        if (scale < .5) throw new RangeError('图片内容过长');
-        canvas.width = Math.ceil(1080 * scale);
-        canvas.height = Math.ceil(layout.height * scale);
         ctx.scale(scale, scale);
         if (art) paintArtwork(ctx, layout, art, photo);
         else drawPoster(ctx, layout, theme);
+    } finally { ctx.restore(); }
+}
+
+async function renderPoster(data, style, art = null) {
+    const canvas = document.createElement('canvas');
+    try {
+        const photo = art?.photo ? await photoFor(art.photo) : null;
+        drawReceiptCanvas(canvas, data, style, art, photo);
         const png = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
         if (!png?.size) throw new Error('无法生成图片');
         return png;

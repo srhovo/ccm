@@ -14,6 +14,7 @@ class ReceiptSharing {
     constructor() {
         this.placeholder = $('card-content').textContent;
         this.revision = 0;
+        this.frameVersion = 0;
         this.format = supportsPngCopy() && location.protocol === 'https:' ? 'image' : 'text';
         this.style = 'snow';
         try {
@@ -34,11 +35,11 @@ class ReceiptSharing {
             this.style = button.dataset.style;
             rememberChoice('style', this.style);
             this.updateChoices();
-            this.show();
+            this.show('', this.showingDraft);
         });
         bind({
             'copy-print': () => this.copyCurrentImage(),
-            'thumbnail': () => this.show(),
+            'thumbnail': () => this.show('', !!this.live),
             'view-picture': () => this.show(),
             'copy-picture': () => this.copy(),
             'save-picture': () => this.save(),
@@ -69,7 +70,7 @@ class ReceiptSharing {
         this.design = design;
         this.cache = null;
         $('picture-style').hidden = !!design?.art;
-        this.setReceipt(this.receipt);
+        this.display();
     }
 
     async copyCurrentImage() {
@@ -96,7 +97,7 @@ class ReceiptSharing {
         const image = this.format === 'image';
         $('copy-print').hidden = !image;
         $('copy-only').hidden = image;
-        $('copy-print').innerHTML = supportsPngCopy() ? icon('copy') + '复制图片' : icon('picture') + '保存图片';
+        this.actions();
         $('template-type').textContent = image ? '图片模版' : '文字模版';
         $('template-toggle').title = image ? '切换到文字模版' : '切换到图片模版';
         this.refreshThumbnail();
@@ -107,61 +108,118 @@ class ReceiptSharing {
 
     setReceipt(data) {
         const changed = this.receipt !== data;
+        this.live = null;
         this.receipt = data;
         if (changed) this.onReceipt?.();
-        this.cache = null;
-        $('view-picture').innerHTML = icon('picture') + (data ? '查看图片' : '图片样式');
-        $('copy-only').disabled = $('copy-print').disabled = !data;
-        $('card-content').textContent = data ? this.text(data) : this.design ? this.text(this.sample()) : this.placeholder;
-        if (!data) {
-            $('preview-state').textContent = this.design ? '示例数据 · 未记账' : '充值、更新信息或扣款后生成';
-            $('preview-state').classList.remove('danger');
+        if (changed) this.cache = null;
+        this.display();
+    }
+
+    preview(data, caption, selected) {
+        const previous = this.live;
+        this.caption = caption;
+        if (!previous || Object.keys(data).some(k => data[k] !== previous[k])) {
+            this.live = data;
+            this.display();
         }
+        this.labelOwner(selected);
+    }
+
+    actions() {
+        const previous = !!(this.live && this.receipt);
+        const png = supportsPngCopy();
+        const state = [previous,!!this.receipt,png].join();
+        if (this.actionState === state) return;
+        this.actionState = state;
+        $('view-picture').innerHTML = icon('picture') + (previous ? '上次图片' : this.receipt ? '查看图片' : '图片样式');
+        $('copy-only').disabled = $('copy-print').disabled = !this.receipt;
+        $('copy-only').innerHTML = icon('copy') + (previous ? '复制上次' : '复制文字');
+        $('copy-print').innerHTML = png ? icon('copy') + (previous ? '复制上次' : '复制图片')
+            : icon('picture') + (previous ? '保存上次' : '保存图片');
+        $('copy-only').title = $('copy-print').title = previous ? '仅使用上次已生成的小票' : '仅复制当前小票，不会再次扣款';
+    }
+
+    display() {
+        this.actions();
+        const data = this.live || this.receipt;
+        const text = data ? this.text(data) : this.placeholder;
+        if ($('card-content').textContent !== text) $('card-content').textContent = text;
         this.refreshThumbnail();
     }
 
     labelOwner(selected) {
-        if (!this.receipt) return;
-        const different = selected !== this.receipt.name;
-        $('preview-state').textContent = (different ? '上次模板，非当前老板 · ' : '最近生成 · ') + this.receipt.name;
+        const different = !!this.receipt && selected !== this.receipt.name;
+        const last = this.receipt ? (different ? '上次模板，非当前老板 · ' : '最近生成 · ') + this.receipt.name : '';
+        const message = this.live ? this.caption + (last ? ' · ' + last : '') : last;
+        if ($('preview-state').textContent !== message) $('preview-state').textContent = message;
         $('preview-state').classList.toggle('danger', different);
     }
 
     showText() {
+        this.frameVersion++;
+        cancelAnimationFrame(this.frame);
         if (this.thumbnailUrl) URL.revokeObjectURL(this.thumbnailUrl);
         this.thumbnailUrl = null;
         $('thumbnail').hidden = true;
-        $('thumbnail').replaceChildren();
+        if ($('thumbnail').firstChild) $('thumbnail').replaceChildren();
         $('card-content').hidden = false;
     }
 
     async refreshThumbnail() {
+        if (this.format === 'image' && this.live && !$('receipt-ticket').hidden) {
+            if (this.thumbnailUrl) URL.revokeObjectURL(this.thumbnailUrl);
+            this.thumbnailUrl = null;
+            const version = ++this.frameVersion;
+            cancelAnimationFrame(this.frame);
+            this.frame = requestAnimationFrame(() => this.drawLive(version));
+            return;
+        }
         this.showText();
-        if (!this.receipt) $('preview-state').textContent = this.design || this.format === 'image'
-            ? '示例数据 · 未记账' : '充值、更新信息或扣款后生成';
-        if (this.format !== 'image') return;
+        if (this.format !== 'image' || !this.receipt || $('receipt-ticket').hidden) return;
         const task = this.image();
         try {
             const blob = await task;
-            if (this.cache?.task !== task || this.format !== 'image' || this.thumbnailUrl) return;
+            if (this.live || this.cache?.task !== task || this.format !== 'image' || this.thumbnailUrl) return;
             const img = new Image();
             const url = this.thumbnailUrl = URL.createObjectURL(blob);
             img.alt = this.receipt ? this.text(this.receipt) : '小票排版示例';
             img.src = url;
             await img.decode();
-            if (url !== this.thumbnailUrl) return;
+            if (url !== this.thumbnailUrl || this.live || $('receipt-ticket').hidden) return;
             $('thumbnail').replaceChildren(img);
             $('card-content').hidden = true;
             $('thumbnail').hidden = false;
         } catch {
-            if (this.cache?.task === task) this.showText();
+            if (!this.live && this.cache?.task === task) this.showText();
+        }
+    }
+
+    async drawLive(version) {
+        const art = this.design?.art;
+        try {
+            const photo = art?.photo ? await photoFor(art.photo) : null;
+            if (version !== this.frameVersion || !this.live || $('receipt-ticket').hidden) return;
+            const canvas = this.liveCanvas ||= document.createElement('canvas');
+            // Keep the font environment the same on the first and subsequent frames.
+            if (canvas.parentNode !== $('thumbnail')) $('thumbnail').replaceChildren(canvas);
+            drawReceiptCanvas(canvas, this.live, this.style, art, photo, true);
+            canvas.setAttribute('role', 'img');
+            canvas.setAttribute('aria-label', $('card-content').textContent);
+            $('card-content').hidden = true;
+            $('thumbnail').hidden = false;
+        } catch {
+            if (version === this.frameVersion) this.showText();
         }
     }
 
     // Keep only the last requested render. Never splice live inputs into a retry.
     image() {
         if (this.cache?.style !== this.style) {
-            this.cache = { style: this.style, task: renderPoster(this.receipt || this.sample(), this.style, this.design?.art) };
+            const task = renderPoster(this.receipt || this.sample(), this.style, this.design?.art);
+            this.cache = { style: this.style, task };
+            task.catch(() => {
+                if (this.cache?.task === task) this.cache = null;
+            });
         }
         return this.cache.task;
     }
@@ -180,13 +238,15 @@ class ReceiptSharing {
     }
 
     // The blank style preview has no transaction behind it and cannot be sent.
-    async show(message = '') {
+    async show(message = '', draft = false) {
         // Keep the style buttons in place while the new PNG is decoding.
         const body = $('picture-body');
         const previousHeight = body.offsetHeight;
         this.release();
         if (previousHeight) body.style.height = previousHeight + 'px';
-        const sample = !this.receipt;
+        const sample = !this.receipt || Boolean(draft && this.live);
+        this.showingDraft = sample;
+        const data = sample ? this.live : this.receipt;
         $('picture-modal').querySelector('footer').hidden = sample;
         $('picture-title').innerHTML = icon('picture') + (sample ? '图片样式预览' : '扣卡图片');
         const revision = this.revision;
@@ -198,17 +258,13 @@ class ReceiptSharing {
         this.hint('正在生成图片…');
         openDialog('picture-modal');
         try {
-            const clubName = $('club-label').textContent;
-            const blob = await (sample && !this.design ? renderPoster({
-                clubName, simpleClubName: clubName.split('·')[0] || clubName,
-                name: '—', projectText: '', dateStr: '样式预览', timeStr: ''
-            }, this.style) : this.image());
+            const blob = await (sample ? renderPoster(data, this.style, this.design?.art) : this.image());
             if (revision !== this.revision) return;
             this.url = URL.createObjectURL(blob);
             preview.src = this.url;
             await preview.decode();
             if (revision !== this.revision) return;
-            preview.alt = sample ? '空白扣卡图样' : this.text(this.receipt);
+            preview.alt = sample && !data?.name && !data?.projectText && !data?.recharge ? '空白扣卡图样' : this.text(data);
             body.replaceChildren(preview);
             body.style.height = '';
             if (sample) return this.hint('仅预览样式。充值、更新信息或扣款后可复制和保存图片。');

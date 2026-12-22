@@ -268,14 +268,13 @@ class Backup {
         closeDialog();
         this.app.sharing.setReceipt(null);
         this.app.work.reset();
-        this.app.orders.clear();
         $('vip-note').value = $('exchange-coin').value = '';
+        $('co-holder').value = manager.currentBoss ? manager.bosses[manager.currentBoss].coHolder : '🈚️';
+        this.app.orders.clear();
         this.app.renderClub();
         $('boss-search').value = '';
         this.app.directory.refresh();
         this.app.directory.expand(true);
-        $('co-holder').value = manager.currentBoss ? manager.bosses[manager.currentBoss].coHolder : '🈚️';
-        this.app.orders.render();
         const { bossCount, recordCount } = manager.getDataStats();
         notify(`数据导入成功：${bossCount} 位老板 / ${recordCount} 条记录`);
     }
