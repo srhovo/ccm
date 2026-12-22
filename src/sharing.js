@@ -37,6 +37,7 @@ class ReceiptSharing {
             this.show();
         });
         bind({
+            'copy-print': () => this.copyCurrentImage(),
             'thumbnail': () => this.show(),
             'view-picture': () => this.show(),
             'copy-picture': () => this.copy(),
@@ -50,6 +51,39 @@ class ReceiptSharing {
         this.format = format;
         rememberChoice('format', format);
         this.updateChoices();
+        this.onFormat?.();
+    }
+
+    sample() {
+        const clubName = $('club-label').textContent || '星雪俱乐部';
+        return { clubName, simpleClubName:clubName.split('·')[0] || clubName, name:'小雪', coHolder:'无',
+            total:'500', recharge:'', expense:'132', projectText:'\n🪻下雪 小澈1h40min手瓦 132',
+            vipNoteInput:'周末愉快', exchangeCoinInput:'20 币', balance:'368', dateStr:'2026.12.22', timeStr:'18:26' };
+    }
+
+    text(data) {
+        return this.design ? fillTicket(this.design.text, data) : formatCard(data);
+    }
+
+    applyDesign(design) {
+        this.design = design;
+        this.cache = null;
+        $('picture-style').hidden = !!design?.art;
+        this.setReceipt(this.receipt);
+    }
+
+    async copyCurrentImage() {
+        if (!this.receipt) return;
+        const receipt = this.receipt;
+        const clipboard = supportsPngCopy() && prepareClipboard('image/png');
+        let sent = false;
+        if (clipboard) {
+            try { sent = await clipboard.finish(await this.image()); }
+            catch { clipboard.cancel(); }
+        }
+        if (this.receipt !== receipt) return;
+        if (sent) return notify('已复制图片，未扣款');
+        if (!dialogs.length) await this.show();
     }
 
     updateChoices() {
@@ -60,6 +94,11 @@ class ReceiptSharing {
             button.setAttribute('aria-pressed', button.dataset.style === this.style);
         }
         const image = this.format === 'image';
+        $('copy-print').hidden = !image;
+        $('copy-only').hidden = image;
+        $('copy-print').innerHTML = supportsPngCopy() ? icon('copy') + '复制图片' : icon('picture') + '保存图片';
+        $('template-type').textContent = image ? '图片模版' : '文字模版';
+        $('template-toggle').title = image ? '切换到文字模版' : '切换到图片模版';
         this.refreshThumbnail();
         const action = $('copy-and-consume-btn');
         const imageAction = supportsPngCopy() ? '复制图片并扣款' : '扣款并预览';
@@ -67,13 +106,15 @@ class ReceiptSharing {
     }
 
     setReceipt(data) {
+        const changed = this.receipt !== data;
         this.receipt = data;
+        if (changed) this.onReceipt?.();
         this.cache = null;
         $('view-picture').innerHTML = icon('picture') + (data ? '查看图片' : '图片样式');
-        $('copy-only').disabled = !data;
+        $('copy-only').disabled = $('copy-print').disabled = !data;
+        $('card-content').textContent = data ? this.text(data) : this.design ? this.text(this.sample()) : this.placeholder;
         if (!data) {
-            $('card-content').textContent = this.placeholder;
-            $('preview-state').textContent = '充值、更新信息或扣款后生成';
+            $('preview-state').textContent = this.design ? '示例数据 · 未记账' : '充值、更新信息或扣款后生成';
             $('preview-state').classList.remove('danger');
         }
         this.refreshThumbnail();
@@ -96,14 +137,16 @@ class ReceiptSharing {
 
     async refreshThumbnail() {
         this.showText();
-        if (this.format !== 'image' || !this.receipt) return;
+        if (!this.receipt) $('preview-state').textContent = this.design || this.format === 'image'
+            ? '示例数据 · 未记账' : '充值、更新信息或扣款后生成';
+        if (this.format !== 'image') return;
         const task = this.image();
         try {
             const blob = await task;
             if (this.cache?.task !== task || this.format !== 'image' || this.thumbnailUrl) return;
             const img = new Image();
             const url = this.thumbnailUrl = URL.createObjectURL(blob);
-            img.alt = formatCard(this.receipt);
+            img.alt = this.receipt ? this.text(this.receipt) : '小票排版示例';
             img.src = url;
             await img.decode();
             if (url !== this.thumbnailUrl) return;
@@ -118,7 +161,7 @@ class ReceiptSharing {
     // Keep only the last requested render. Never splice live inputs into a retry.
     image() {
         if (this.cache?.style !== this.style) {
-            this.cache = { style: this.style, task: renderPoster(this.receipt, this.style) };
+            this.cache = { style: this.style, task: renderPoster(this.receipt || this.sample(), this.style, this.design?.art) };
         }
         return this.cache.task;
     }
@@ -156,7 +199,7 @@ class ReceiptSharing {
         openDialog('picture-modal');
         try {
             const clubName = $('club-label').textContent;
-            const blob = await (sample ? renderPoster({
+            const blob = await (sample && !this.design ? renderPoster({
                 clubName, simpleClubName: clubName.split('·')[0] || clubName,
                 name: '—', projectText: '', dateStr: '样式预览', timeStr: ''
             }, this.style) : this.image());
@@ -165,10 +208,10 @@ class ReceiptSharing {
             preview.src = this.url;
             await preview.decode();
             if (revision !== this.revision) return;
-            preview.alt = sample ? '空白扣卡图样' : formatCard(this.receipt);
+            preview.alt = sample ? '空白扣卡图样' : this.text(this.receipt);
             body.replaceChildren(preview);
             body.style.height = '';
-            if (sample) return this.hint('配色已选。充值、更新信息或扣款后可复制和保存图片。');
+            if (sample) return this.hint('仅预览样式。充值、更新信息或扣款后可复制和保存图片。');
             this.blob = blob;
             $('save-picture').disabled = false;
             this.hint(message ? message + '可长按保存，无需再次扣款。' : '可长按图片保存。复制、保存或分享都不会再次扣款。', Boolean(message));
@@ -200,7 +243,7 @@ class ReceiptSharing {
                 ok = true;
             } catch { /* Offer saving the visible image. */ }
         } else {
-            ok = await copyText(formatCard(this.receipt));
+            ok = await copyText(this.text(this.receipt));
         }
         if (revision !== this.revision) return;
         this.hint(ok ? (image ? '图片已复制，未再次扣款' : '文字已复制，未再次扣款')
@@ -229,7 +272,7 @@ class ReceiptSharing {
     async afterDebit(clipboard, image, message) {
         const receipt = this.receipt;
         if (!image) {
-            const text = formatCard(receipt);
+            const text = this.text(receipt);
             const ok = await (clipboard ? clipboard.finish(text) : copyText(text));
             if (receipt === this.receipt) notify(ok ? '扣款成功并已复制: ' + message : '扣款成功，但复制失败，请手动复制模板', !ok);
             return;

@@ -23,6 +23,8 @@ class ClubCardApp {
         this.schemes = new SchemeEditor(m, () => this.orders.render());
         this.backup = new Backup(this);
         this.renderClub();
+        this.studio = new ReceiptStudio(this);
+        await this.studio.load();
         this.directory.refresh();
         this.bindEvents();
         this.watchWrites();
@@ -169,6 +171,10 @@ class ClubCardApp {
     renderClub() {
         const { locked, clubName, autoLock } = this.manager.config;
         $('club-name').value = $('club-label').textContent = clubName;
+        if (this.studio && !this.sharing.receipt) {
+            this.sharing.setReceipt(null);
+            this.studio.showSource();
+        }
         $('club-name').disabled = locked;
         $('auto-lock').checked = autoLock;
         renderLock('lock-btn', locked);
@@ -254,7 +260,6 @@ class ClubCardApp {
 
     present(data) {
         const receipt = $('card-content');
-        receipt.textContent = formatCard(data);
         this.sharing.setReceipt(data);
         receipt.scrollTop = 0;
         this.sharing.labelOwner(this.manager.currentBoss);

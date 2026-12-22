@@ -1,0 +1,96 @@
+#receipt-panel { container-type: inline-size; gap: 12px; }
+.studio-head, .studio-head .row, #design-bar { gap: 8px; }
+.studio-head h2 { flex: 1; }
+#template-toggle { color: var(--ink); font-size: 17px; gap: 7px; }
+#template-toggle > .icon { color: var(--purple); width: 17px; height: 17px; }
+.studio-head .row button:not(.text) { min-height: 40px; padding: 0 10px; gap: 4px; font-size: 13px; }
+#design-bar { margin-top: -4px; }
+.design-select {
+    min-width: 0; flex: 1; display: flex; align-items: center; position: relative;
+    background: var(--tint); border: 1px solid var(--line); border-radius: 12px;
+    color: var(--secondary); margin: 0; overflow: hidden;
+}
+.design-select:focus-within { border-color: var(--violet); }
+.design-select .icon { position: absolute; right: 10px; width: 15px; pointer-events: none; }
+.design-select .icon:first-child { left: 11px; color: var(--purple); width: 17px; }
+.design-select select {
+    font: inherit; font-size: 14px; color: inherit; background: transparent; appearance: none; outline: 0;
+    border: 0; width: 100%; min-width: 0; height: 40px; padding: 0 29px 0 12px; text-overflow: ellipsis;
+}
+#design-list { padding-left: 35px; font-size: 13px; }
+#receipt-panel.editing { flex: none; }
+.editing .studio-head {
+    position: sticky; top: 0; z-index: 3; background: white; padding-block: 5px;
+    box-shadow: 0 1px var(--line); margin-top: -4px; border-radius: 6px;
+}
+#studio, #type-editor, #art-editor, #photo-options, #layer-options {
+    display: flex; flex-direction: column; min-width: 0; gap: 10px;
+}
+#studio { animation: appear 180ms ease-out; }
+.try-ticket { padding: 0 10px; background: #eff9f6; border-radius: 12px; color: var(--leaf); font-size: 12px; }
+#try-name { text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+#try-receipt { color: var(--leaf); }
+#studio .row { gap: 7px; }
+#studio button { min-height: 40px; }
+#studio .choices { display: flex; min-width: 0; background: var(--tint); padding: 3px; border-radius: 12px; }
+#studio .choices button { min-height: 34px; color: var(--secondary); background: transparent; font-size: 13px; padding-inline: 11px; flex: 1; }
+#studio .choices [aria-pressed=true], #print-bold[aria-pressed=true] { background: var(--lavender); color: var(--purple); }
+#studio small { line-height: 1.65; margin: 0; }
+#studio summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--secondary); padding: 9px 0; }
+#design-count { white-space: nowrap; }
+#design-name { height: 42px; padding-inline: 10px; }
+.studio-name input { flex: 1; }
+#studio #ticket-text, #text-proof { white-space: pre-wrap; overflow-wrap: anywhere; padding: 12px; line-height: 1.8; }
+#studio #ticket-text { height: clamp(320px, 54vh, 500px); font-size: 14px; color: #493659; background: #fffbf6; border-color: #f2dcc8; }
+#studio #ticket-text:focus { background: #fffcf8; border-color: #cf9a70; }
+#text-proof { max-height: 52vh; font-size: 14px; overflow: auto; background: #fff9f3; border-radius: 12px; }
+#field-check, #design-error { overflow-wrap: anywhere; padding: 9px; font-size: 13px; background: #fff1ed; color: var(--red); border-radius: 12px; margin: 0; }
+#text-example summary .sample-tag { float: right; }
+.sample-tag { flex: none; display: inline-block; background: var(--mint); color: var(--leaf); border-radius: 6px; padding: 2px 6px; font-size: 11px; }
+.edit-tools #art-tabs { flex: 1; }
+#canvas-area { background: var(--tint); position: relative; border-radius: 14px; overflow: hidden; width: 100%; max-width: 395px; margin: auto; }
+#print-canvas { cursor: grab; display: block; width: 100%; height: auto; touch-action: none; user-select: none; -webkit-touch-callout: none; }
+#print-canvas:active { cursor: grabbing; }
+#print-canvas:focus-visible { outline-offset: -3px; }
+#layer-frame { position: absolute; border: 1.5px solid #7450cf; box-shadow: 0 0 0 1.5px #ffffffc9; pointer-events: none; border-radius: 4px; }
+#layer-frame::after, #layer-frame::before { content: ''; background: white; border: 1.5px solid #7450cf; width: 5px; height: 5px; position: absolute; right: -4px; bottom: -4px; border-radius: 50%; }
+#layer-frame::before { left: -4px; top: -4px; }
+.proof-caption { gap: 4px; }
+#art-hint { font-size: 11px; text-align: right; }
+#studio #print-color, #studio #print-bold { width: 42px; flex: none; padding: 4px; height: 42px; border: 1px solid var(--line); cursor: pointer; }
+#print-color::-webkit-color-swatch-wrapper { padding: 2px; }
+#print-color::-webkit-color-swatch { border: none; border-radius: 7px; }
+#print-bold { font: 700 18px Georgia,serif; }
+.placement { justify-content: space-between; }
+#studio #print-align button { min-width: 45px; }
+#layer-options, #photo-options { gap: 6px; }
+#studio .tune { display: flex; align-items: center; gap: 9px; margin: 0; font-size: 13px; white-space: nowrap; min-height: 40px; }
+#studio input[type=range] { flex: 1; accent-color: var(--violet); cursor: pointer; height: 34px; padding: 0; border: none; margin: 0; outline-offset: 1px; }
+#studio output { text-align: right; font-size: 12px; color: var(--purple); min-width: 36px; }
+.art-swatches button, .design-files button, #choose-photo { flex: 1; padding: 0 5px; font-size: 13px; }
+.art-swatches [data-theme=snow] { background: #ede8ff; color: var(--purple); }
+.art-swatches [data-theme=peach] { background: #ffece1; color: var(--copper); }
+.art-swatches [data-theme=mint] { background: var(--mint); color: var(--leaf); }
+.art-swatches [aria-pressed=true] { border-color: currentColor; }
+#studio .design-foot { border-top: 1px dashed var(--line); padding-top: 5px; }
+@container (max-width: 334px) {
+    #template-toggle { font-size: 15px; gap: 5px; }
+    #template-toggle .badge { width: 28px; height: 28px; border-radius: 8px; }
+    .studio-head .row button:not(.text) { padding-inline: 8px; }
+    .studio-head .row { gap: 6px; }
+    #studio .choices button { padding-inline: 6px; }
+}
+@container (max-width: 298px) {
+    #template-toggle .badge, .studio-head .row button .icon, #design-bar #view-picture .icon { display: none; }
+    #receipt-panel #template-toggle > .icon { display: inline-block; }
+    .studio-head .row button:not(.text) { padding-inline: 6px; }
+    #studio #print-align button { min-width: 37px; }
+}
+@media (max-width:760px) {
+    #studio #ticket-text, #studio .design-select select { font-size: 16px; }
+    #studio button, #receipt-panel .studio-head button, #receipt-panel #view-picture { min-height: 44px; }
+    #studio .choices button { min-height: 38px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    #studio { animation: none; }
+}

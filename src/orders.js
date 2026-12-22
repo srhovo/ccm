@@ -31,7 +31,7 @@ class Orders {
             on(id, 'paste', e => {
                 const text = pastedOrders(e.clipboardData);
                 if (!text) return;
-                const identity = templateIdentity(text);
+                const identity = this.identify(text);
                 const parsed = identity.card ? [] : readOrders(text, this.manager);
                 if (!identity.name && !identity.card && !parsed.some(o => o.isValid || o.payout !== null || o.team !== null)) return;
                 e.preventDefault();
@@ -53,7 +53,7 @@ class Orders {
             const text = e.data?.includes('\n') ? e.data : e.target.value;
             if (!text.includes('\n')) return;
             const orders = readOrders(text, this.manager);
-            if (orders.some(o => o.isValid || o.payout !== null || o.team !== null) || templateIdentity(text).card) {
+            if (orders.some(o => o.isValid || o.payout !== null || o.team !== null) || this.identify(text).card) {
                 e.target.value = prior || '';
                 return this.receiveProject(text, orders);
             }
@@ -91,6 +91,24 @@ class Orders {
         });
     }
 
+    identify(text) {
+        const identity = templateIdentity(text);
+        const designs = this.app.studio?.state.items || [];
+        if (!designs.length || !/\d{4}\.\d\d\.\d\d/.test(text) || !/\d\d:\d\d/.test(text)) return identity;
+        // Custom labels can look exactly like incoming order fields. A complete
+        // match to an existing receipt may select its owner, never add an order.
+        const source = text.trim().replace(/\r\n?/g, '\n');
+        const receipts = new Set([this.app.sharing.receipt, ...(this.manager.batch?.receipts || []).map(r => r.receipt)]);
+        const owners = new Set();
+        for (const receipt of receipts) {
+            if (!receipt || !source.includes(receipt.name) || !source.includes(receipt.dateStr) || !source.includes(receipt.timeStr)) continue;
+            if (designs.some(s => fillTicket(s.text,receipt).trim().replace(/\r\n?/g,'\n') === source)) owners.add(receipt.name);
+        }
+        if (!owners.size) return identity;
+        if (identity.name) owners.add(identity.name);
+        return { card:true, name:owners.values().next().value, conflict:owners.size !== 1 || identity.conflict };
+    }
+
     async pasteProject() {
         const version = ++this.pasteVersion;
         const before = $('operation-project').value;
@@ -115,7 +133,7 @@ class Orders {
             this.pasteQueue.push(text);
             return;
         }
-        if (templateIdentity(text).card) return this.open(text, false);
+        if (this.identify(text).card) return this.open(text, false);
         parsed ||= readOrders(text, this.manager);
         // Keep the field ready for the next paste. Manual inputs and
         // incomplete templates go through review before any change.
@@ -211,7 +229,7 @@ class Orders {
         const text = $('extract-order-input').value.trim();
         const output = $('extract-auto-result');
         const button = $('apply-order-extract-btn');
-        const identity = templateIdentity(text);
+        const identity = this.identify(text);
         this.parsed = identity.card ? [] : readOrders(text, this.manager);
         const multiple = this.parsed.length > 1;
         const bad = this.parsed.find(o => o.problem);

@@ -164,15 +164,9 @@
         </section>
     </div>
     <aside class="output">
-        <section class="panel preview">
-            <div class="title">
-                <h2><span class="badge peach">[icon:receipt]</span>扣卡模板</h2>
-                <div class="row">
-                    <button id="copy-only" class="text" title="仅复制当前模板，不会再次扣款" disabled>[icon:copy]复制文字</button>
-                    <button id="view-picture" class="text" aria-haspopup="dialog">[icon:picture]图片样式</button>
-                </div>
-            </div>
-            <div class="ticket">
+        <section class="panel preview" id="receipt-panel" aria-label="小票模版">
+            {{studio}}
+            <div class="ticket" id="receipt-ticket">
                 <button id="thumbnail" aria-haspopup="dialog" aria-label="查看原图、配色和分享选项" hidden></button>
                 <div id="card-content" tabindex="0" aria-label="扣卡模板内容">
 🐾⋆⁺🍥ᨳ 𝑺𝒆𝒆·𝑪𝑳𝑼𝑩 ໒꒱⁺⋆🍥🐾
@@ -209,7 +203,7 @@
 </main>
 <footer class="frame" hidden>
     <span id="storage-state"><i></i>本机账本</span>
-    <span>分单版 2026.12.22 · 定制联系 srhovo</span>
+    <span>小票 DIY 版 · 定制联系 srhovo</span>
 </footer>
 {{dialogs}}
 <div id="status-bar" role="status" aria-live="polite" aria-atomic="true" hidden></div>

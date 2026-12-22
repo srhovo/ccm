@@ -261,7 +261,7 @@ class Workbench {
                 this.app.present(g.receipt);
                 return this.app.sharing.show();
             case 'text':
-                return this.showText(formatCard(g.receipt), '扣卡文字');
+                return this.showText(this.app.sharing.text(g.receipt), '扣卡文字');
             case 'copy':
                 return this.copyReceipt(g.receipt);
         }
@@ -333,7 +333,7 @@ class Workbench {
         this.app.present(receipt);
         const sharing = this.app.sharing;
         if (sharing.format === 'text') {
-            return this.copy(formatCard(receipt), receipt.name + ' 的文字');
+            return this.copy(sharing.text(receipt), receipt.name + ' 的文字');
         }
         const clipboard = supportsPngCopy() && prepareClipboard('image/png');
         let ok = false;

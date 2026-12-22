@@ -778,10 +778,110 @@ dialog #status-bar { position: absolute; top: 10px; max-width: calc(100% - 98px)
     #team-equation { max-height: 42px; }
     #pay-actions { gap: 2px; }
 }
+
+#receipt-panel { container-type: inline-size; gap: 12px; }
+.studio-head, .studio-head .row, #design-bar { gap: 8px; }
+.studio-head h2 { flex: 1; }
+#template-toggle { color: var(--ink); font-size: 17px; gap: 7px; }
+#template-toggle > .icon { color: var(--purple); width: 17px; height: 17px; }
+.studio-head .row button:not(.text) { min-height: 40px; padding: 0 10px; gap: 4px; font-size: 13px; }
+#design-bar { margin-top: -4px; }
+.design-select {
+    min-width: 0; flex: 1; display: flex; align-items: center; position: relative;
+    background: var(--tint); border: 1px solid var(--line); border-radius: 12px;
+    color: var(--secondary); margin: 0; overflow: hidden;
+}
+.design-select:focus-within { border-color: var(--violet); }
+.design-select .icon { position: absolute; right: 10px; width: 15px; pointer-events: none; }
+.design-select .icon:first-child { left: 11px; color: var(--purple); width: 17px; }
+.design-select select {
+    font: inherit; font-size: 14px; color: inherit; background: transparent; appearance: none; outline: 0;
+    border: 0; width: 100%; min-width: 0; height: 40px; padding: 0 29px 0 12px; text-overflow: ellipsis;
+}
+#design-list { padding-left: 35px; font-size: 13px; }
+#receipt-panel.editing { flex: none; }
+.editing .studio-head {
+    position: sticky; top: 0; z-index: 3; background: white; padding-block: 5px;
+    box-shadow: 0 1px var(--line); margin-top: -4px; border-radius: 6px;
+}
+#studio, #type-editor, #art-editor, #photo-options, #layer-options {
+    display: flex; flex-direction: column; min-width: 0; gap: 10px;
+}
+#studio { animation: appear 180ms ease-out; }
+.try-ticket { padding: 0 10px; background: #eff9f6; border-radius: 12px; color: var(--leaf); font-size: 12px; }
+#try-name { text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+#try-receipt { color: var(--leaf); }
+#studio .row { gap: 7px; }
+#studio button { min-height: 40px; }
+#studio .choices { display: flex; min-width: 0; background: var(--tint); padding: 3px; border-radius: 12px; }
+#studio .choices button { min-height: 34px; color: var(--secondary); background: transparent; font-size: 13px; padding-inline: 11px; flex: 1; }
+#studio .choices [aria-pressed=true], #print-bold[aria-pressed=true] { background: var(--lavender); color: var(--purple); }
+#studio small { line-height: 1.65; margin: 0; }
+#studio summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--secondary); padding: 9px 0; }
+#design-count { white-space: nowrap; }
+#design-name { height: 42px; padding-inline: 10px; }
+.studio-name input { flex: 1; }
+#studio #ticket-text, #text-proof { white-space: pre-wrap; overflow-wrap: anywhere; padding: 12px; line-height: 1.8; }
+#studio #ticket-text { height: clamp(320px, 54vh, 500px); font-size: 14px; color: #493659; background: #fffbf6; border-color: #f2dcc8; }
+#studio #ticket-text:focus { background: #fffcf8; border-color: #cf9a70; }
+#text-proof { max-height: 52vh; font-size: 14px; overflow: auto; background: #fff9f3; border-radius: 12px; }
+#field-check, #design-error { overflow-wrap: anywhere; padding: 9px; font-size: 13px; background: #fff1ed; color: var(--red); border-radius: 12px; margin: 0; }
+#text-example summary .sample-tag { float: right; }
+.sample-tag { flex: none; display: inline-block; background: var(--mint); color: var(--leaf); border-radius: 6px; padding: 2px 6px; font-size: 11px; }
+.edit-tools #art-tabs { flex: 1; }
+#canvas-area { background: var(--tint); position: relative; border-radius: 14px; overflow: hidden; width: 100%; max-width: 395px; margin: auto; }
+#print-canvas { cursor: grab; display: block; width: 100%; height: auto; touch-action: none; user-select: none; -webkit-touch-callout: none; }
+#print-canvas:active { cursor: grabbing; }
+#print-canvas:focus-visible { outline-offset: -3px; }
+#layer-frame { position: absolute; border: 1.5px solid #7450cf; box-shadow: 0 0 0 1.5px #ffffffc9; pointer-events: none; border-radius: 4px; }
+#layer-frame::after, #layer-frame::before { content: ''; background: white; border: 1.5px solid #7450cf; width: 5px; height: 5px; position: absolute; right: -4px; bottom: -4px; border-radius: 50%; }
+#layer-frame::before { left: -4px; top: -4px; }
+.proof-caption { gap: 4px; }
+#art-hint { font-size: 11px; text-align: right; }
+#studio #print-color, #studio #print-bold { width: 42px; flex: none; padding: 4px; height: 42px; border: 1px solid var(--line); cursor: pointer; }
+#print-color::-webkit-color-swatch-wrapper { padding: 2px; }
+#print-color::-webkit-color-swatch { border: none; border-radius: 7px; }
+#print-bold { font: 700 18px Georgia,serif; }
+.placement { justify-content: space-between; }
+#studio #print-align button { min-width: 45px; }
+#layer-options, #photo-options { gap: 6px; }
+#studio .tune { display: flex; align-items: center; gap: 9px; margin: 0; font-size: 13px; white-space: nowrap; min-height: 40px; }
+#studio input[type=range] { flex: 1; accent-color: var(--violet); cursor: pointer; height: 34px; padding: 0; border: none; margin: 0; outline-offset: 1px; }
+#studio output { text-align: right; font-size: 12px; color: var(--purple); min-width: 36px; }
+.art-swatches button, .design-files button, #choose-photo { flex: 1; padding: 0 5px; font-size: 13px; }
+.art-swatches [data-theme=snow] { background: #ede8ff; color: var(--purple); }
+.art-swatches [data-theme=peach] { background: #ffece1; color: var(--copper); }
+.art-swatches [data-theme=mint] { background: var(--mint); color: var(--leaf); }
+.art-swatches [aria-pressed=true] { border-color: currentColor; }
+#studio .design-foot { border-top: 1px dashed var(--line); padding-top: 5px; }
+@container (max-width: 334px) {
+    #template-toggle { font-size: 15px; gap: 5px; }
+    #template-toggle .badge { width: 28px; height: 28px; border-radius: 8px; }
+    .studio-head .row button:not(.text) { padding-inline: 8px; }
+    .studio-head .row { gap: 6px; }
+    #studio .choices button { padding-inline: 6px; }
+}
+@container (max-width: 298px) {
+    #template-toggle .badge, .studio-head .row button .icon, #design-bar #view-picture .icon { display: none; }
+    #receipt-panel #template-toggle > .icon { display: inline-block; }
+    .studio-head .row button:not(.text) { padding-inline: 6px; }
+    #studio #print-align button { min-width: 37px; }
+}
+@media (max-width:760px) {
+    #studio #ticket-text, #studio .design-select select { font-size: 16px; }
+    #studio button, #receipt-panel .studio-head button, #receipt-panel #view-picture { min-height: 44px; }
+    #studio .choices button { min-height: 38px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    #studio { animation: none; }
+}
 </style>
 </head>
 <body>
-<svg class="symbols" aria-hidden="true"><symbol id="i-users" viewBox="0 0 24 24"><path d="M2 20v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M17 4a3.5 3.5 0 0 1 0 6.7M18 14a5 5 0 0 1 4 5v1"/></symbol>
+<svg class="symbols" aria-hidden="true"><symbol id="i-swap" viewBox="0 0 24 24"><path d="M3 7h17l-4-4m5 14H4l4 4M20 7h1M4 17H3"/></symbol>
+<symbol id="i-undo" viewBox="0 0 24 24"><path d="M8 4 3 9l5 5M3 9h11a6 6 0 0 1 0 12h-4"/></symbol>
+<symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><path d="M2 20v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M17 4a3.5 3.5 0 0 1 0 6.7M18 14a5 5 0 0 1 4 5v1"/></symbol>
 <symbol id="i-store" viewBox="0 0 24 24"><path d="M4 11v9h16v-9M3 4h18l1 5a3.33 3.33 0 0 1-6.66 0 3.34 3.34 0 0 1-6.68 0A3.33 3.33 0 0 1 2 9L3 4ZM9 20v-5h6v5"/></symbol>
 <symbol id="i-settings" viewBox="0 0 24 24"><path d="M3 6h4m5 0h9M3 18h9m5 0h4M7 6a2.5 2.5 0 1 0 5 0 2.5 2.5 0 0 0-5 0M12 18a2.5 2.5 0 1 0 5 0 2.5 2.5 0 0 0-5 0"/></symbol>
 <symbol id="i-lock" viewBox="0 0 24 24"><path d="M6 10h12a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2ZM7 10V7a5 5 0 0 1 10 0v3m-5 4v3"/></symbol>
@@ -1040,15 +1140,121 @@ dialog #status-bar { position: absolute; top: 10px; max-width: calc(100% - 98px)
         </section>
     </div>
     <aside class="output">
-        <section class="panel preview">
-            <div class="title">
-                <h2><span class="badge peach"><svg class="icon" aria-hidden="true"><use href="#i-receipt"/></svg></span>扣卡模板</h2>
-                <div class="row">
-                    <button id="copy-only" class="text" title="仅复制当前模板，不会再次扣款" disabled><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg>复制文字</button>
-                    <button id="view-picture" class="text" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#i-picture"/></svg>图片样式</button>
-                </div>
+        <section class="panel preview" id="receipt-panel" aria-label="小票模版">
+            <div class="title studio-head">
+    <h2><button id="template-toggle" class="text" title="切换文字或图片模版">
+        <span class="badge peach"><svg class="icon" aria-hidden="true"><use href="#i-receipt"/></svg></span><span id="template-type">文字模版</span><svg class="icon" aria-hidden="true"><use href="#i-swap"/></svg>
+    </button></h2>
+    <div class="row" id="receipt-actions">
+        <button id="edit-ticket" class="text"><svg class="icon" aria-hidden="true"><use href="#i-edit"/></svg>编辑</button>
+        <button id="copy-only" class="lavender" title="仅复制当前模版，不会再次扣款" disabled><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg>复制文字</button>
+        <button id="copy-print" class="lavender" hidden disabled><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg>复制图片</button>
+    </div>
+    <div class="row" id="draft-actions" hidden>
+        <button class="text" id="cancel-design">取消</button>
+        <button class="primary" id="save-design"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>保存方案</button>
+    </div>
+</div>
+<div id="design-bar" class="row">
+    <label class="design-select"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg><select id="design-list" aria-label="使用小票方案"></select><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></label>
+    <button id="view-picture" class="text" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#i-picture"/></svg>图片样式</button>
+</div>
+<p id="design-error" role="alert" class="warning" hidden></p>
+<div id="studio" hidden>
+    <div class="row studio-name">
+        <input id="design-name" maxlength="28" placeholder="输入方案名称" aria-label="方案名称">
+        <span class="counter" id="design-count"></span>
+        <button class="text" id="clone-design">另存为</button>
+    </div>
+    <div class="title try-ticket" hidden id="try-data">
+        <span id="try-name"></span>
+        <button class="text" id="try-receipt" aria-pressed="false">用本次小票试排</button>
+    </div>
+    <div id="type-editor">
+        <div class="row field-actions">
+            <label class="design-select"><select id="text-field" aria-label="选择动态字段"></select><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></label>
+            <button class="text" id="insert-field"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>插入字段</button>
+        </div>
+        <textarea id="ticket-text" rows="14" maxlength="6000" spellcheck="false" aria-label="文字排版" aria-describedby="text-guide"></textarea>
+        <div id="field-check" aria-live="polite" hidden>
+            <p class="danger" id="missing-fields"></p>
+            <button id="repair-fields" class="text"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>补回缺失字段</button>
+        </div>
+        <small id="text-guide">【字段】会自动填入本次数据。可移动字段、改文字和表情，换行与空格会保留。</small>
+        <details open id="text-example">
+            <summary>排版预览<span class="sample-tag">示例数据</span></summary>
+            <div id="text-proof"></div>
+        </details>
+    </div>
+    <div id="art-editor" hidden>
+        <div class="row edit-tools">
+            <div class="choices" id="art-tabs">
+                <button data-art="fields" aria-pressed="true">字段</button>
+                <button data-art="background" aria-pressed="false">背景</button>
             </div>
-            <div class="ticket">
+            <button class="text" id="undo-art" disabled><svg class="icon" aria-hidden="true"><use href="#i-undo"/></svg>撤销</button>
+            <button class="text" id="clean-proof">预览</button>
+        </div>
+        <div id="canvas-area">
+            <canvas id="print-canvas" width="1080" height="1640" tabindex="0" aria-label="小票画布，点选并拖动字段，也可以用方向键微调"></canvas>
+            <div id="layer-frame" hidden></div>
+        </div>
+        <div class="title proof-caption"><span class="sample-tag">示例数据</span><small id="art-hint"></small></div>
+        <div id="layer-options">
+            <div class="row">
+                <label class="design-select"><select id="print-layer" aria-label="编辑图片字段"></select><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></label>
+                <input type="color" id="print-color" aria-label="文字颜色">
+                <button id="print-bold" aria-label="粗体" aria-pressed="true">B</button>
+            </div>
+            <input id="print-caption" maxlength="100" aria-label="标签或落款文字" hidden>
+            <label class="tune">字号<input id="print-size" type="range" min="22" max="110"><output for="print-size"></output></label>
+            <div class="row placement">
+                <div class="choices" id="print-align" role="group" aria-label="对齐方式">
+                    <button data-align="left">左</button><button data-align="center">中</button><button data-align="right">右</button>
+                </div>
+                <button class="text" id="reset-layer">还原此项</button>
+            </div>
+            <details id="fine-print">
+                <summary>微调位置与宽度</summary>
+                <label class="tune">水平<input id="print-x" type="range" min="0" max="1080"><output for="print-x"></output></label>
+                <label class="tune">垂直<input id="print-y" type="range" min="0" max="1640"><output for="print-y"></output></label>
+                <label class="tune">行宽<input id="print-width" type="range" min="120" max="1048"><output for="print-width"></output></label>
+            </details>
+        </div>
+        <div id="photo-options" hidden>
+            <div class="row art-swatches">
+                <button data-theme="snow" aria-label="暮雪紫">暮雪紫</button>
+                <button data-theme="peach" aria-label="蜜桃粉">蜜桃粉</button>
+                <button data-theme="mint" aria-label="薄荷青">薄荷青</button>
+            </div>
+            <div class="row">
+                <button class="lavender" id="choose-photo"><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg><span id="photo-label">上传背景图片</span></button>
+                <button id="clear-photo" class="text" hidden>移除</button>
+            </div>
+            <input type="file" accept="image/jpeg,image/png,image/webp" id="print-photo" hidden>
+            <div id="photo-tuning" hidden>
+                <label class="tune">缩放<input id="art-zoom" type="range" min="100" max="300"><output for="art-zoom"></output></label>
+                <label class="tune">水平<input id="art-panX" type="range" min="0" max="100"><output for="art-panX"></output></label>
+                <label class="tune">垂直<input id="art-panY" type="range" min="0" max="100"><output for="art-panY"></output></label>
+                <label class="tune">提亮<input id="art-wash" type="range" min="0" max="100"><output for="art-wash"></output></label>
+            </div>
+            <label class="tune">白底<input id="art-paper" type="range" min="0" max="100"><output for="art-paper"></output></label>
+            <small>照片保存在本机。白底调至 0 可完整展示背景。支持 JPG、PNG、WebP，最大 25 MB。</small>
+        </div>
+    </div>
+    <div class="title design-foot">
+        <button class="text" id="reset-design">还原当前排版</button>
+        <button class="text danger" id="delete-design"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg>删除方案</button>
+    </div>
+    <div class="row design-files">
+        <button id="import-design"><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg>导入方案</button>
+        <input type="file" id="design-file" accept=".json,application/json" hidden>
+        <button id="export-design"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>导出方案</button>
+    </div>
+    <small>一套方案包含文字和图片两种排版，最多 5 套。换设备前请单独导出方案，账本备份不含小票样式。</small>
+</div>
+
+            <div class="ticket" id="receipt-ticket">
                 <button id="thumbnail" aria-haspopup="dialog" aria-label="查看原图、配色和分享选项" hidden></button>
                 <div id="card-content" tabindex="0" aria-label="扣卡模板内容">
 🐾⋆⁺🍥ᨳ 𝑺𝒆𝒆·𝑪𝑳𝑼𝑩 ໒꒱⁺⋆🍥🐾
@@ -1085,7 +1291,7 @@ dialog #status-bar { position: absolute; top: 10px; max-width: calc(100% - 98px)
 </main>
 <footer class="frame" hidden>
     <span id="storage-state"><i></i>本机账本</span>
-    <span>分单版 2026.12.22 · 定制联系 srhovo</span>
+    <span>小票 DIY 版 · 定制联系 srhovo</span>
 </footer>
 <dialog id="club-modal" aria-labelledby="club-title">
     <header><h2 id="club-title"><svg class="icon" aria-hidden="true"><use href="#i-store"/></svg>俱乐部名称</h2><button data-close aria-label="关闭"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></header>
@@ -2608,7 +2814,7 @@ function paintScenery(ctx, theme, horizon, height) {
 // poster.js
 // Logical width is 1080. Measure and wrap every value before allocating the
 // bitmap. Very long receipts get a smaller bitmap or a full-text fallback.
-function planPoster(ctx, data, theme) {
+function posterTools(ctx) {
     const segmenter = typeof Intl.Segmenter === 'function'
         ? new Intl.Segmenter('zh', { granularity: 'grapheme' }) : null;
     const font = (size, weight) => weight + ' ' + size + 'px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif';
@@ -2631,6 +2837,11 @@ function planPoster(ctx, data, theme) {
         return lines;
     }
 
+    return { wrap, font };
+}
+
+function planPoster(ctx, data, theme) {
+    const { wrap, font } = posterTools(ctx);
     const title = wrap(data.clubName, 585, 66, 700);
     const horizon = 318 + (title.length - 1) * 84;
     let y = horizon + 34;
@@ -2722,19 +2933,21 @@ function drawPoster(ctx, layout, theme) {
     }
 }
 
-async function renderPoster(data, style) {
+async function renderPoster(data, style, art = null) {
     const theme = cardThemes[style];
     const canvas = document.createElement('canvas');
     try {
         const ctx = canvas.getContext('2d', { alpha: false });
         if (!ctx) throw new Error('无法创建画布');
-        const layout = planPoster(ctx, data, theme);
+        const layout = art ? planArtwork(ctx, data, art) : planPoster(ctx, data, theme);
+        const photo = art?.photo ? await photoFor(art.photo) : null;
         const scale = Math.min(1, 8192 / layout.height);
         if (scale < .5) throw new RangeError('图片内容过长');
         canvas.width = Math.ceil(1080 * scale);
         canvas.height = Math.ceil(layout.height * scale);
         ctx.scale(scale, scale);
-        drawPoster(ctx, layout, theme);
+        if (art) paintArtwork(ctx, layout, art, photo);
+        else drawPoster(ctx, layout, theme);
         const png = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
         if (!png?.size) throw new Error('无法生成图片');
         return png;
@@ -2903,6 +3116,297 @@ function prepareClipboard(type = 'text/plain') {
     }
 }
 
+// receipt-art.js
+// One logical coordinate system for pointer input, the inline canvas and exported PNG.
+// An anchor specifies the first line's baseline centre. Layout expands for real data.
+const PRINT_WIDTH = 1080, PRINT_HEIGHT = 1640;
+const bound = (v, min, max) => Math.min(max, Math.max(min, v));
+const PRINT_LAYERS = (() => {
+    const layers = {};
+    const add = (id, name, x, y, size, align, width, color, bold, caption) => {
+        layers[id] = { name, defaults: { x, y, size, align, width, color, bold, caption } };
+    };
+    function pair(key, title, label, y, size = 44, accent = false) {
+        add(key, title, 968, y, size, 'right', 562, accent ? 'accent' : 'ink', true);
+        add(key + 'Title', title + ' · 标签', 108, y, 38, 'left', 324, '#625e79', false, label);
+    }
+    add('clubName', '团名', 76, 110, 64, 'left', 618, 'ink', true);
+    add('dateStr', '日期', 80, 196, 36, 'left', 276, 'ink', false);
+    add('timeStr', '时间', 313, 196, 36, 'left', 280, 'ink', false);
+    pair('name', '会员姓名', '尊贵的 VIP 会员', 371, 54, true);
+    pair('coHolder', '共同持卡人', '共同持卡人', 453, 40);
+    pair('total', '总充值', 'VIP 总充值', 563);
+    pair('recharge', '本次充值', '本次充值', 648, 44, true);
+    pair('expense', '本次消费', '本次消费', 733, 44, true);
+    add('projectTitle', '消费项目 · 标签', 110, 835, 37, 'left', 860, 'accent', true, '消费项目');
+    add('projectText', '消费项目', 110, 909, 42, 'left', 860, 'ink', false);
+    pair('vipNoteInput', 'VIP 存单', 'VIP 存单', 1032, 41);
+    pair('exchangeCoinInput', '兑换币', '兑换币', 1115, 41);
+    pair('balance', '剩余金额', '剩余金额', 1258, 62, true);
+    add('exclusive', '落款 · 团名', 540, 1422, 37, 'center', 900, 'ink', true, '【团名】专属');
+    add('thanks', '落款 · 会员', 540, 1487, 34, 'center', 900, 'ink', false, '感谢 VIP 会员：【会员】');
+    add('support', '落款 · 致谢', 540, 1549, 34, 'center', 900, 'ink', false, '对 【团名简称】 的支持与厚爱');
+    return layers;
+})();
+
+function blankArtwork(theme) {
+    return { theme, photo: null, zoom: 100, panX: 50, panY: 50, wash: 0, paper: 100,
+        fields: Object.fromEntries(Object.entries(PRINT_LAYERS).map(([id, spec]) => [id, { ...spec.defaults }])) };
+}
+
+const photoCache = new WeakMap();
+function photoFor(blob) {
+    if (!photoCache.has(blob)) {
+        const url = URL.createObjectURL(blob);
+        const image = new Image();
+        image.src = url;
+        const ready = image.decode().then(() => image).finally(() => URL.revokeObjectURL(url));
+        photoCache.set(blob, ready);
+    }
+    return photoCache.get(blob);
+}
+
+// Only local raster bytes are accepted. Re-encode at printable resolution,
+// discarding the source filename, EXIF location and camera metadata.
+async function importPhoto(file) {
+    if (!file?.size || file.size > 25 * 1024 * 1024) throw new Error('请选择 25 MB 以内的图片');
+    const header = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+    const is = (...values) => values.every((v, i) => header[i] === v);
+    if (!(is(255,216,255) || is(137,80,78,71,13,10,26,10) ||
+        (is(82,73,70,70) && String.fromCharCode(...header.slice(8)) === 'WEBP'))) {
+        throw new Error('请使用 JPG、PNG 或 WebP 图片');
+    }
+    const image = await photoFor(file).catch(() => { throw new Error('图片无法读取，请换一张'); });
+    const { naturalWidth:w, naturalHeight:h } = image;
+    if (!w || !h || w * h > 64000000) throw new Error('图片过大，请先缩小尺寸');
+    const scale = Math.min(1, 2400 / Math.max(w, h));
+    const canvas = document.createElement('canvas');
+    try {
+        canvas.width = Math.max(1, Math.round(w * scale));
+        canvas.height = Math.max(1, Math.round(h * scale));
+        const ctx = canvas.getContext('2d', { alpha:false });
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+        const blob = await new Promise(done => canvas.toBlob(done, 'image/jpeg', .92));
+        if (!blob?.size || blob.size > 8000000) throw new Error('背景处理失败，请使用较小图片');
+        return blob;
+    } finally {
+        canvas.width = canvas.height = 0;
+    }
+}
+
+function planArtwork(ctx, data, art, moving = '') {
+    const { font, wrap } = posterTools(ctx);
+    const theme = cardThemes[art.theme];
+    const boxes = [];
+    const keys = Object.keys(PRINT_LAYERS).sort((a,b) => art.fields[a].y - art.fields[b].y);
+    let height = PRINT_HEIGHT;
+    for (const key of keys) {
+        const f = art.fields[key];
+        const text = f.caption === undefined ? data[key] : fillTicket(f.caption, data);
+        const value = (text || '').replace(/^\n/, '') || '—';
+        const weight = f.bold ? 700 : 500;
+        const lines = wrap(value, f.width, f.size, weight);
+        const leading = Math.ceil(f.size * 1.36);
+        const width = Math.max(1, ...lines.map(line => ctx.measureText(line).width));
+        if (width > PRINT_WIDTH - 32) throw new RangeError('图片内容过宽');
+        const offset = width * ({left:0, center:.5, right:1})[f.align];
+        const left = bound(f.x - offset, 16, PRINT_WIDTH - 16 - width);
+        const h = lines.length * leading;
+        const top = Math.max(12, f.y - leading / 2);
+        let y = top;
+        // Treat elements independently so that short values can share a row.
+        // Never truncate a transaction when its name or project spans extra lines.
+        if (!moving) {
+            for (const b of boxes) {
+                if (left < b.right + 6 && left + width + 6 > b.left && y < b.bottom + 4) y = b.bottom + 4;
+            }
+        }
+        const box = { key, left, top:y, right:left + width, bottom:y + h, shift:y - top,
+            x:left + offset, baseline:y + leading / 2, leading, lines, align:f.align,
+            font:font(f.size, weight), color:theme[f.color] || f.color };
+        boxes.push(box);
+        height = Math.max(height, Math.ceil(box.bottom + 36));
+    }
+    if (height > 16384) throw new RangeError('图片内容过长');
+    return { boxes, height };
+}
+
+function paintArtwork(ctx, layout, art, photo) {
+    const { boxes, height } = layout;
+    const theme = cardThemes[art.theme];
+    if (photo) {
+        const scale = Math.max(PRINT_WIDTH / photo.naturalWidth, height / photo.naturalHeight) * art.zoom / 100;
+        const w = photo.naturalWidth * scale, h = photo.naturalHeight * scale;
+        ctx.drawImage(photo, (PRINT_WIDTH - w) * art.panX / 100, (height - h) * art.panY / 100, w, h);
+        ctx.fillStyle = 'rgba(255,255,255,' + art.wash / 100 + ')';
+        ctx.fillRect(0, 0, PRINT_WIDTH, height);
+    } else paintScenery(ctx, theme, 302, height);
+    const byKey = Object.fromEntries(boxes.map(b => [b.key, b]));
+    ctx.save();
+    ctx.globalAlpha = art.paper / 100;
+    const top = 298, bottom = Math.max(1342, ...boxes.filter(b => !['exclusive','thanks','support'].includes(b.key)).map(b => b.bottom + 36));
+    function rounded(x,y,w,h,r,color) {
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(x,y,w,h,r);
+        else ctx.rect(x,y,w,h);
+        ctx.fill();
+    }
+    rounded(46, top + 10, 988, bottom - top, 44, theme.rock + '55');
+    rounded(46, top, 988, bottom - top, 44, '#fff');
+    const area = byKey.projectText, tag = byKey.projectTitle;
+    if (tag.top > top && tag.bottom <= area.top && area.bottom - tag.top < (area.lines.length + 2) * area.leading) {
+        rounded(84, tag.top - 19, 912, area.bottom - tag.top + 41, 28, theme.tint);
+    }
+    ctx.strokeStyle = theme.rock;
+    ctx.lineWidth = 2;
+    for (const at of [505, 1180]) {
+        if (boxes.some(b => b.top < at + 6 && b.bottom > at - 6)) continue;
+        ctx.beginPath();
+        if (at === 1180) ctx.setLineDash([14,12]);
+        ctx.moveTo(96, at);
+        ctx.lineTo(984, at);
+        ctx.stroke();
+    }
+    ctx.restore();
+    ctx.textBaseline = 'middle';
+    for (const b of boxes) {
+        ctx.textAlign = b.align;
+        ctx.font = b.font;
+        ctx.fillStyle = b.color;
+        b.lines.forEach((line,i) => ctx.fillText(line, b.x, b.baseline + i * b.leading));
+    }
+}
+
+// receipt-designs.js
+// Store placeholders rather than customer data. Substitution runs exactly once:
+// punctuation and token-like text inside a customer's note are never reinterpreted.
+const TICKET_FIELDS = {
+    clubName:'团名', name:'会员', coHolder:'共同持卡人', total:'总充值', recharge:'本次充值',
+    expense:'本次消费', projectText:'消费项目', balance:'剩余金额', vipNoteInput:'存单',
+    exchangeCoinInput:'兑换币', dateStr:'日期', timeStr:'时间', simpleClubName:'团名简称'
+};
+const FIELD_IDS = new Map(Object.entries(TICKET_FIELDS).map(([key,label]) => [label,key]));
+const PRINT_TEMPLATE = formatCard(Object.fromEntries(Object.entries(TICKET_FIELDS).map(([key,label]) => [key, '【' + label + '】'])));
+const DESIGN_LIMIT = 5;
+function fillTicket(pattern, receipt) {
+    return pattern.replace(/【([^【】\n]+)】/gu, (literal, label) => {
+        const id = FIELD_IDS.get(label);
+        return id ? receipt[id] ?? '' : literal;
+    });
+}
+function missingFields(pattern) {
+    return Object.values(TICKET_FIELDS).filter(name => name !== '团名简称' && !pattern.includes('【' + name + '】'));
+}
+
+function validateDesign(design) {
+    const require = ok => { if (!ok) throw new Error('方案格式不完整或版本不兼容'); };
+    const int = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
+    require(design && typeof design.name === 'string' && design.name.trim() && design.name.length <= 28 &&
+        typeof design.text === 'string' && design.text.length <= 6000 && !missingFields(design.text).length);
+    const a = design.art;
+    if (a === null) return;
+    require(a && typeof a.theme === 'string' && Object.hasOwn(cardThemes, a.theme) &&
+        int(a.zoom,100,300) && [a.panX,a.panY,a.wash,a.paper].every(v => int(v,0,100)) &&
+        (a.photo === null || (a.photo instanceof Blob && a.photo.type === 'image/jpeg' && a.photo.size <= 8000000)) && a.fields);
+    for (const [key, layer] of Object.entries(PRINT_LAYERS)) {
+        const f = a.fields[key];
+        require(f && int(f.x,0,PRINT_WIDTH) && int(f.y,0,PRINT_HEIGHT) && int(f.size,22,110) &&
+            int(f.width,120,1048) && ['left','center','right'].includes(f.align) && typeof f.bold === 'boolean' &&
+            typeof f.color === 'string' && /^(ink|accent|#[0-9a-f]{6})$/i.test(f.color) &&
+            (layer.defaults.caption === undefined ? f.caption === undefined :
+                typeof f.caption === 'string' && f.caption.length <= 100));
+    }
+}
+
+function designState(value) {
+    if (value === undefined) return { version:0, active:0, items:[] };
+    if (!value || !validIndex(value.version) || !Array.isArray(value.items) || value.items.length > DESIGN_LIMIT ||
+        new Set(value.items.map(item => item.id)).size !== value.items.length ||
+        (value.active !== 0 && !value.items.some(item => item.id === value.active))) throw new Error('方案目录异常');
+    for (const item of value.items) {
+        if (!Number.isInteger(item.id) || item.id < 1 || item.id > DESIGN_LIMIT) throw new Error('方案编号异常');
+        validateDesign(item);
+    }
+    return value;
+}
+
+// Separate database, independent version and atomic commit. Neither usage nor
+// failure of a layout can alter a ledger revision, a balance or a paid receipt.
+class DesignStore {
+    async open() {
+        this.db = await new Promise((resolve, reject) => {
+            const req = indexedDB.open('srhovo.ccm.receipt-designs', 1);
+            req.onupgradeneeded = () => req.result.createObjectStore('designs');
+            req.onerror = () => reject(req.error);
+            req.onblocked = () => reject(new Error('请先关闭其他版本的页面'));
+            req.onsuccess = () => {
+                req.result.onversionchange = () => req.result.close();
+                resolve(req.result);
+            };
+        });
+        return transaction(this.db, ['designs'], 'readonly', (s, read, done) =>
+            read(s.designs.get('collection'), value => done(designState(value))));
+    }
+
+    write(old, active, items) {
+        const next = designState({ version:old.version + 1, active, items });
+        return transaction(this.db, ['designs'], 'readwrite', (s, read, done) => {
+            read(s.designs.get('collection'), value => {
+                if (designState(value).version !== old.version) throw new Error('其他页面已更新方案。请先导出草稿，再刷新核对');
+                s.designs.put(next, 'collection');
+                done(next);
+            });
+        });
+    }
+}
+
+async function downloadDesign(design) {
+    validateDesign(design);
+    const art = design.art && { ...design.art };
+    if (art?.photo) {
+        const reader = new FileReader();
+        art.photo = await new Promise((resolve, reject) => {
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = () => reject(reader.error);
+            reader.readAsDataURL(design.art.photo);
+        });
+    }
+    const data = { type:'CCM-receipt', schema:1, name:design.name, text:design.text, art };
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data)], {type:'application/json'}));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = '小票方案-' + design.name.replace(/[\\/:*?"<>|]/g, '-') + '.json';
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+
+async function readDesign(file) {
+    if (!file || file.size > 12000000) throw new Error('请选择小票方案 JSON 文件');
+    let data;
+    try { data = JSON.parse(await file.text()); } catch {}
+    if (data?.type !== 'CCM-receipt' || data.schema !== 1) throw new Error('请导入小票方案文件，账本备份请从数据备份导入');
+    const { name, text, art } = data;
+    if (art?.photo != null) {
+        if (typeof art.photo !== 'string' || !art.photo.startsWith('data:image/jpeg;base64,')) throw new Error('背景数据异常');
+        const bin = atob(art.photo.slice(23));
+        const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+        if (bytes[0] !== 255 || bytes[1] !== 216 || bytes[2] !== 255) throw new Error('背景数据异常');
+        art.photo = new Blob([bytes], { type:'image/jpeg' });
+    }
+    const result = { name, text, art };
+    validateDesign(result);
+    if (art?.photo) {
+        const image = await photoFor(art.photo);
+        if (Math.max(image.naturalWidth, image.naturalHeight) > 2400) throw new Error('背景尺寸过大');
+    }
+    return result;
+}
+
 // sharing.js
 function supportsPngCopy() {
     try {
@@ -2943,6 +3447,7 @@ class ReceiptSharing {
             this.show();
         });
         bind({
+            'copy-print': () => this.copyCurrentImage(),
             'thumbnail': () => this.show(),
             'view-picture': () => this.show(),
             'copy-picture': () => this.copy(),
@@ -2956,6 +3461,39 @@ class ReceiptSharing {
         this.format = format;
         rememberChoice('format', format);
         this.updateChoices();
+        this.onFormat?.();
+    }
+
+    sample() {
+        const clubName = $('club-label').textContent || '星雪俱乐部';
+        return { clubName, simpleClubName:clubName.split('·')[0] || clubName, name:'小雪', coHolder:'无',
+            total:'500', recharge:'', expense:'132', projectText:'\n🪻下雪 小澈1h40min手瓦 132',
+            vipNoteInput:'周末愉快', exchangeCoinInput:'20 币', balance:'368', dateStr:'2026.12.22', timeStr:'18:26' };
+    }
+
+    text(data) {
+        return this.design ? fillTicket(this.design.text, data) : formatCard(data);
+    }
+
+    applyDesign(design) {
+        this.design = design;
+        this.cache = null;
+        $('picture-style').hidden = !!design?.art;
+        this.setReceipt(this.receipt);
+    }
+
+    async copyCurrentImage() {
+        if (!this.receipt) return;
+        const receipt = this.receipt;
+        const clipboard = supportsPngCopy() && prepareClipboard('image/png');
+        let sent = false;
+        if (clipboard) {
+            try { sent = await clipboard.finish(await this.image()); }
+            catch { clipboard.cancel(); }
+        }
+        if (this.receipt !== receipt) return;
+        if (sent) return notify('已复制图片，未扣款');
+        if (!dialogs.length) await this.show();
     }
 
     updateChoices() {
@@ -2966,6 +3504,11 @@ class ReceiptSharing {
             button.setAttribute('aria-pressed', button.dataset.style === this.style);
         }
         const image = this.format === 'image';
+        $('copy-print').hidden = !image;
+        $('copy-only').hidden = image;
+        $('copy-print').innerHTML = supportsPngCopy() ? icon('copy') + '复制图片' : icon('picture') + '保存图片';
+        $('template-type').textContent = image ? '图片模版' : '文字模版';
+        $('template-toggle').title = image ? '切换到文字模版' : '切换到图片模版';
         this.refreshThumbnail();
         const action = $('copy-and-consume-btn');
         const imageAction = supportsPngCopy() ? '复制图片并扣款' : '扣款并预览';
@@ -2973,13 +3516,15 @@ class ReceiptSharing {
     }
 
     setReceipt(data) {
+        const changed = this.receipt !== data;
         this.receipt = data;
+        if (changed) this.onReceipt?.();
         this.cache = null;
         $('view-picture').innerHTML = icon('picture') + (data ? '查看图片' : '图片样式');
-        $('copy-only').disabled = !data;
+        $('copy-only').disabled = $('copy-print').disabled = !data;
+        $('card-content').textContent = data ? this.text(data) : this.design ? this.text(this.sample()) : this.placeholder;
         if (!data) {
-            $('card-content').textContent = this.placeholder;
-            $('preview-state').textContent = '充值、更新信息或扣款后生成';
+            $('preview-state').textContent = this.design ? '示例数据 · 未记账' : '充值、更新信息或扣款后生成';
             $('preview-state').classList.remove('danger');
         }
         this.refreshThumbnail();
@@ -3002,14 +3547,16 @@ class ReceiptSharing {
 
     async refreshThumbnail() {
         this.showText();
-        if (this.format !== 'image' || !this.receipt) return;
+        if (!this.receipt) $('preview-state').textContent = this.design || this.format === 'image'
+            ? '示例数据 · 未记账' : '充值、更新信息或扣款后生成';
+        if (this.format !== 'image') return;
         const task = this.image();
         try {
             const blob = await task;
             if (this.cache?.task !== task || this.format !== 'image' || this.thumbnailUrl) return;
             const img = new Image();
             const url = this.thumbnailUrl = URL.createObjectURL(blob);
-            img.alt = formatCard(this.receipt);
+            img.alt = this.receipt ? this.text(this.receipt) : '小票排版示例';
             img.src = url;
             await img.decode();
             if (url !== this.thumbnailUrl) return;
@@ -3024,7 +3571,7 @@ class ReceiptSharing {
     // Keep only the last requested render. Never splice live inputs into a retry.
     image() {
         if (this.cache?.style !== this.style) {
-            this.cache = { style: this.style, task: renderPoster(this.receipt, this.style) };
+            this.cache = { style: this.style, task: renderPoster(this.receipt || this.sample(), this.style, this.design?.art) };
         }
         return this.cache.task;
     }
@@ -3062,7 +3609,7 @@ class ReceiptSharing {
         openDialog('picture-modal');
         try {
             const clubName = $('club-label').textContent;
-            const blob = await (sample ? renderPoster({
+            const blob = await (sample && !this.design ? renderPoster({
                 clubName, simpleClubName: clubName.split('·')[0] || clubName,
                 name: '—', projectText: '', dateStr: '样式预览', timeStr: ''
             }, this.style) : this.image());
@@ -3071,10 +3618,10 @@ class ReceiptSharing {
             preview.src = this.url;
             await preview.decode();
             if (revision !== this.revision) return;
-            preview.alt = sample ? '空白扣卡图样' : formatCard(this.receipt);
+            preview.alt = sample ? '空白扣卡图样' : this.text(this.receipt);
             body.replaceChildren(preview);
             body.style.height = '';
-            if (sample) return this.hint('配色已选。充值、更新信息或扣款后可复制和保存图片。');
+            if (sample) return this.hint('仅预览样式。充值、更新信息或扣款后可复制和保存图片。');
             this.blob = blob;
             $('save-picture').disabled = false;
             this.hint(message ? message + '可长按保存，无需再次扣款。' : '可长按图片保存。复制、保存或分享都不会再次扣款。', Boolean(message));
@@ -3106,7 +3653,7 @@ class ReceiptSharing {
                 ok = true;
             } catch { /* Offer saving the visible image. */ }
         } else {
-            ok = await copyText(formatCard(this.receipt));
+            ok = await copyText(this.text(this.receipt));
         }
         if (revision !== this.revision) return;
         this.hint(ok ? (image ? '图片已复制，未再次扣款' : '文字已复制，未再次扣款')
@@ -3135,7 +3682,7 @@ class ReceiptSharing {
     async afterDebit(clipboard, image, message) {
         const receipt = this.receipt;
         if (!image) {
-            const text = formatCard(receipt);
+            const text = this.text(receipt);
             const ok = await (clipboard ? clipboard.finish(text) : copyText(text));
             if (receipt === this.receipt) notify(ok ? '扣款成功并已复制: ' + message : '扣款成功，但复制失败，请手动复制模板', !ok);
             return;
@@ -3156,6 +3703,555 @@ class ReceiptSharing {
         } else {
             await this.show(hint);
         }
+    }
+}
+
+// studio.js
+// The editor owns a disposable draft. Only a successful IndexedDB commit
+// can replace the design used to copy or share an actual receipt.
+class ReceiptStudio {
+    constructor(app) {
+        this.app = app;
+        this.sharing = app.sharing;
+        this.store = new DesignStore();
+        this.state = designState();
+        this.canvas = $('print-canvas');
+        this.history = [];
+        this.layer = 'clubName';
+        this.sharing.onReceipt = () => {
+            // Never silently switch a live proof to another customer's data.
+            this.real = false;
+            this.showSource();
+        };
+        this.sharing.onFormat = () => {
+            this.app.work.home.renderRows();
+            if (this.draft) this.view();
+        };
+        for (const name of FIELD_IDS.keys()) $('text-field').add(new Option('【' + name + '】',name));
+        for (const [key,spec] of Object.entries(PRINT_LAYERS)) $('print-layer').add(new Option(spec.name,key));
+        bind({
+            'try-receipt': () => {
+                this.real = !this.real;
+                this.showSource();
+            },
+            'template-toggle': () => {
+                if (this.busy) return;
+                this.sharing.setFormat(this.sharing.format === 'text' ? 'image' : 'text');
+            },
+            'edit-ticket': () => this.begin(),
+            'cancel-design': () => this.discard(),
+            'save-design': () => this.save(false),
+            'clone-design': () => this.save(true),
+            'delete-design': () => this.remove(),
+            'reset-design': () => this.restore(),
+            'insert-field': () => this.insert('【' + $('text-field').value + '】'),
+            'repair-fields': () => this.repair(),
+            'export-design': () => this.job(async () => {
+                await downloadDesign(this.collect());
+                notify('方案已导出，未包含账本数据');
+            }),
+            'import-design': () => $('design-file').click(),
+            'art-tabs': e => this.pickTab(e.target),
+            'clean-proof': () => { this.clean = !this.clean; this.sync(); },
+            'undo-art': () => {
+                if (!this.history.length) return;
+                this.draft.art = this.history.pop();
+                this.loadPhoto();
+            },
+            'choose-photo': () => $('print-photo').click(),
+            'clear-photo': () => {
+                this.change(a => { a.photo = null; a.paper = 100; });
+                this.image = null;
+                this.sync();
+            },
+            'print-bold': () => this.change((a,f) => { f.bold = !f.bold; }),
+            'print-align': e => {
+                const align = e.target.closest('[data-align]')?.dataset.align;
+                if (align) this.align(align);
+            },
+            'reset-layer': () => this.change(a => { a.fields[this.layer] = { ...PRINT_LAYERS[this.layer].defaults }; })
+        });
+        // Some touch browsers suppress the click immediately after a drag.
+        // Only the non-destructive tabs accept a direct touch release. Native
+        // click remains the keyboard path, and selecting the same tab is inert.
+        on('art-tabs', 'pointerup', e => {
+            if (e.pointerType !== 'touch' || !e.isPrimary) return;
+            const button = e.target.closest('[data-art]');
+            if (button?.contains(document.elementFromPoint(e.clientX, e.clientY))) this.pickTab(button);
+        });
+        on('design-list', 'change', e => this.select(Number(e.target.value)));
+        on('design-name', 'input', () => { this.dirty = true; this.error(); });
+        on('ticket-text', 'input', () => { this.dirty = true; this.proof(); });
+        on('design-file', 'change', e => {
+            const file = e.target.files[0];
+            e.target.value = '';
+            if (!file) return;
+            const accept = () => this.job(async () => {
+                const draft = await readDesign(file);
+                this.begin(draft);
+                this.dirty = true;
+                notify('已载入草稿，保存方案后才会使用');
+            });
+            if (this.dirty) confirmAction('导入会替换这份未保存的草稿，已保存方案不变。', accept, { label:'继续导入' });
+            else return accept();
+        });
+        on('print-photo','change', e => {
+            const file = e.target.files[0];
+            e.target.value = '';
+            if (!file) return;
+            return this.job(async () => {
+                const photo = await importPhoto(file);
+                this.image = await photoFor(photo);
+                this.change(a => Object.assign(a, {photo, zoom:100, panX:50, panY:50, wash:18, paper:78}));
+            });
+        });
+        on('photo-options','click', e => {
+            const theme = e.target.closest('[data-theme]')?.dataset.theme;
+            if (theme) this.change(a => { a.theme = theme; });
+        });
+        on('print-layer','change', e => { this.layer = e.target.value; this.sync(); });
+        this.controls();
+        this.pointers();
+        window.addEventListener('beforeunload', e => {
+            if (this.draft && (this.dirty || this.busy)) { e.preventDefault(); e.returnValue = true; }
+        });
+    }
+
+    get current() { return this.state.items.find(s => s.id === this.state.active); }
+    get full() { return this.state.items.length >= DESIGN_LIMIT; }
+    get field() { return this.draft.art.fields[this.layer]; }
+
+    async load() {
+        try { this.state = await this.store.open(); }
+        catch {
+            this.error('小票方案暂时无法读取，已使用系统原版。请刷新重试，账本仍可正常使用。');
+            $('edit-ticket').disabled = true;
+            $('design-list').disabled = true;
+        }
+        this.apply();
+    }
+
+    apply() {
+        const list = $('design-list');
+        list.replaceChildren(new Option('系统原版', '0'));
+        for (const item of this.state.items) list.add(new Option(item.name, item.id));
+        list.value = this.state.active;
+        this.sharing.applyDesign(this.current);
+        this.sharing.labelOwner(this.app.manager.currentBoss);
+    }
+
+    showSource() {
+        if (!this.draft) return;
+        const receipt = this.sharing.receipt;
+        this.real = this.real && !!receipt;
+        this.sample = this.real ? receipt : this.sharing.sample();
+        $('try-data').hidden = !receipt;
+        $('try-name').textContent = receipt ? '最近生成 · ' + receipt.name : '';
+        $('try-receipt').textContent = this.real ? '换回示例' : '用本次小票试排';
+        $('try-receipt').setAttribute('aria-pressed', this.real);
+        for (const tag of document.querySelectorAll('#studio .sample-tag')) tag.textContent = this.real ? '本次小票' : '示例数据';
+        this.proof();
+        this.draw();
+    }
+
+    error(message = '') {
+        $('design-error').textContent = message;
+        $('design-error').hidden = !message;
+    }
+
+    async job(task) {
+        if (this.busy) return;
+        this.busy = true;
+        this.error();
+        const panel = $('receipt-panel');
+        panel.inert = true;
+        try { await task(); }
+        catch (error) {
+            const message = error.name === 'QuotaExceededError' ? '空间不足，原方案已保留。请导出草稿，释放空间后重试。' :
+                '小票方案未更改。' + (error.message || '请重试');
+            this.error(message);
+            notify(message, true);
+            $('design-list').value = this.state.active;
+        } finally {
+            panel.inert = false;
+            this.busy = false;
+        }
+    }
+
+    select(id) {
+        if (this.draft || id === this.state.active) return;
+        return this.job(async () => {
+            this.state = await this.store.write(this.state, id, this.state.items);
+            this.apply();
+            notify('已应用「' + (this.current?.name || '系统原版') + '」，未扣款');
+        });
+    }
+
+    begin(imported) {
+        if (!this.draft) this.previousFormat = this.sharing.format;
+        const active = imported || this.current;
+        this.draft = active ? { ...active, art:active.art ? structuredClone(active.art) : null }
+            : { name:'', text:PRINT_TEMPLATE, art:null };
+        this.dirty = false;
+        this.history = [];
+        this.real = false;
+        this.clean = false;
+        this.layer = 'clubName';
+        this.lastControl = null;
+        this.image = null;
+        this.error();
+        this.editing(true);
+        $('design-name').value = this.draft.name;
+        $('design-count').textContent = this.state.items.length + ' / ' + DESIGN_LIMIT;
+        $('clone-design').hidden = !this.draft.id;
+        $('clone-design').disabled = this.full;
+        $('delete-design').hidden = !this.draft.id;
+        $('ticket-text').value = this.draft.text;
+        $('save-design').disabled = !this.draft.id && this.full;
+        if (!this.draft.id && this.full) this.error('已有 5 套方案。可导出草稿，或取消后选择已有方案编辑或删除。');
+        this.showSource();
+        this.view();
+    }
+
+    editing(open) {
+        $('studio').hidden = $('draft-actions').hidden = !open;
+        $('receipt-actions').hidden = $('receipt-ticket').hidden = $('design-bar').hidden = open;
+        $('receipt-panel').classList.toggle('editing', open);
+    }
+
+    view() {
+        const image = this.sharing.format === 'image';
+        $('type-editor').hidden = image;
+        $('art-editor').hidden = !image;
+        if (image) {
+            this.draft.art ||= blankArtwork(this.sharing.style);
+            this.tab('fields');
+            this.loadPhoto();
+        } else this.proof();
+    }
+
+    finish() {
+        this.editing(false);
+        this.draft = this.image = this.drag = this.layout = this.sample = null;
+        $('try-name').textContent = '';
+        this.history = [];
+        this.dirty = false;
+        this.error();
+        this.canvas.width = 1;
+        $('ticket-text').value = $('design-name').value = '';
+        $('text-proof').textContent = '';
+        if ($('receipt-panel').getBoundingClientRect().top < 0) $('receipt-panel').scrollIntoView({ block:'start' });
+    }
+
+    discard() {
+        const leave = () => {
+            this.finish();
+            this.sharing.setFormat(this.previousFormat);
+        };
+        if (!this.dirty) return leave();
+        confirmAction('放弃未保存的编辑？已保存的小票方案不会更改。', leave, { label:'放弃编辑' });
+    }
+
+    collect() {
+        const name = $('design-name').value.trim();
+        const text = $('ticket-text').value;
+        if (!name) throw new Error('请填写方案名称');
+        if (missingFields(text).length) {
+            this.sharing.setFormat('text');
+            throw new Error('请先补回缺失字段');
+        }
+        return { name, text, art:this.draft.art };
+    }
+
+    save(copy) {
+        if (!this.draft || this.busy) return;
+        if (copy) {
+            const original = $('design-name').value.trim();
+            const value = original === this.current?.name ? original.slice(0, 24) + ' 副本' : original;
+            return confirmAction('保留原方案，为当前排版另取一个名称。', name => {
+                if (!this.draft) return;
+                $('design-name').value = name.trim().slice(0,28);
+                // Even if the write fails, retrying Save must not replace the source.
+                this.draft.id = null;
+                $('clone-design').hidden = $('delete-design').hidden = true;
+                this.dirty = true;
+                return this.commit();
+            }, { value, label:'另存并使用' });
+        }
+        return this.commit();
+    }
+
+    commit() {
+        return this.job(async () => {
+            const design = this.collect();
+            const items = this.state.items.slice();
+            const id = this.draft.id;
+            if (items.some(s => s.id !== id && s.name === design.name)) throw new Error('方案名已存在，请换个名称');
+            if (!id && this.full) throw new Error('最多保存 5 套方案');
+            design.id = id || [1,2,3,4,5].find(slot => !items.some(s => s.id === slot));
+            if (id) items[items.findIndex(s => s.id === id)] = design;
+            else items.push(design);
+            validateDesign(design);
+            if (design.art) await renderPoster(this.sharing.sample(), design.art.theme, design.art);
+            this.state = await this.store.write(this.state, design.id, items);
+            this.finish();
+            this.apply();
+            notify('已保存并使用「' + design.name + '」，未改动账本');
+        });
+    }
+
+    remove() {
+        const active = this.current;
+        if (!active || this.draft.id !== active.id) return;
+        confirmAction('删除「' + active.name + '」及本次编辑？将恢复系统原版，余额和历史记录保持不变。', () => this.job(async () => {
+            this.state = await this.store.write(this.state, 0, this.state.items.filter(item => item !== active));
+            this.finish();
+            this.apply();
+            notify('已删除小票方案');
+        }), { label:'删除方案' });
+    }
+
+    restore() {
+        const image = this.sharing.format === 'image';
+        confirmAction('还原' + (image ? '图片' : '文字') + '排版？另一种排版会保留，保存后生效。', () => {
+            this.dirty = true;
+            if (image) {
+                this.snapshot();
+                this.draft.art = blankArtwork(this.sharing.style);
+                this.loadPhoto();
+            } else {
+                $('ticket-text').value = PRINT_TEMPLATE;
+                this.proof();
+            }
+        }, { label:'还原' });
+    }
+
+    proof() {
+        const text = $('ticket-text').value;
+        const missing = missingFields(text);
+        $('field-check').hidden = !missing.length;
+        $('missing-fields').textContent = '缺少字段 · ' + missing.join('、');
+        $('text-proof').textContent = fillTicket(text, this.sample);
+        if (!missing.length && !this.full) this.error();
+    }
+
+    insert(token) {
+        const field = $('ticket-text');
+        field.setRangeText(token, field.selectionStart, field.selectionEnd, 'end');
+        this.dirty = true;
+        this.proof();
+        field.focus();
+    }
+
+    repair() {
+        const field = $('ticket-text');
+        field.setSelectionRange(field.value.length, field.value.length);
+        this.insert(missingFields(field.value).map(name => '\n' + name + '：【' + name + '】').join(''));
+    }
+
+    // Keep a short history of independent layer objects. Photo Blobs are immutable
+    // and shared between snapshots, so dragging never copies a raster.
+    snapshot() {
+        this.lastControl = null;
+        this.dirty = true;
+        if (this.history.length >= 25) this.history.shift();
+        const art = this.draft.art;
+        this.history.push({ ...art, fields:structuredClone(art.fields) });
+        $('undo-art').disabled = false;
+    }
+
+    change(fn) {
+        this.snapshot();
+        fn(this.draft.art, this.field);
+        this.sync();
+    }
+
+    pickTab(target) {
+        const next = target.closest('[data-art]')?.dataset.art;
+        if (next && next !== this.section) this.tab(next);
+    }
+
+    tab(section) {
+        this.section = section;
+        this.clean = false;
+        for (const b of $('art-tabs').children) b.setAttribute('aria-pressed', b.dataset.art === section);
+        this.sync();
+    }
+
+    align(align) {
+        const b = this.layout?.boxes.find(b => b.key === this.layer);
+        this.change((a,f) => {
+            f.align = align;
+            if (b) f.x = Math.round(align === 'left' ? b.left : align === 'right' ? b.right : (b.left + b.right) / 2);
+        });
+    }
+
+    async loadPhoto() {
+        const photo = this.draft.art.photo;
+        this.image = null;
+        this.sync();
+        if (!photo) return;
+        try {
+            const image = await photoFor(photo);
+            if (photo !== this.draft?.art?.photo) return;
+            this.image = image;
+            this.draw();
+        } catch {
+            if (photo === this.draft?.art?.photo) this.error('背景无法显示，请重新上传或移除。');
+        }
+    }
+
+    controls() {
+        const setup = (id, key, group, kind) => {
+            const el = $(id);
+            on(id, 'input', () => {
+                if (this.lastControl !== el) this.snapshot();
+                this.lastControl = el;
+                const value = kind === 'range' ? el.valueAsNumber : el.value;
+                (group ? this.draft.art : this.field)[key] = value;
+                if (kind === 'range') el.nextElementSibling.value = value;
+                this.draw();
+            });
+            on(id, 'change', () => { this.lastControl = null; });
+        };
+        for (const key of ['size','width','x','y']) setup('print-' + key, key, false, 'range');
+        for (const key of ['color','caption']) setup('print-' + key, key);
+        for (const key of ['panX','panY','wash','zoom','paper']) setup('art-' + key, key, true, 'range');
+    }
+
+    sync() {
+        const art = this.draft?.art;
+        if (!art) return;
+        const f = this.field;
+        const background = this.section === 'background';
+        $('clean-proof').textContent = this.clean ? '继续编辑' : '预览';
+        $('layer-options').hidden = this.clean || background;
+        $('photo-options').hidden = this.clean || !background;
+        $('undo-art').disabled = !this.history.length || this.clean;
+        $('print-layer').value = this.layer;
+        $('print-bold').setAttribute('aria-pressed', f.bold);
+        $('print-color').value = cardThemes[art.theme][f.color] || f.color;
+        $('print-caption').hidden = f.caption === undefined;
+        $('print-caption').value = f.caption || '';
+        for (const b of $('print-align').children) b.setAttribute('aria-pressed', b.dataset.align === f.align);
+        for (const el of document.querySelectorAll('[data-theme]')) el.setAttribute('aria-pressed', el.dataset.theme === art.theme);
+        $('photo-label').textContent = art.photo ? '更换背景图片' : '上传背景图片';
+        $('photo-tuning').hidden = $('clear-photo').hidden = !art.photo;
+        const tune = (id, value) => {
+            const input = $(id);
+            input.value = value;
+            input.nextElementSibling.value = value;
+        };
+        for (const key of ['size','x','y','width']) tune('print-' + key, f[key]);
+        for (const key of ['zoom','panX','panY','wash','paper']) tune('art-' + key, art[key]);
+        this.canvas.style.touchAction = this.clean || (background && !art.photo) ? 'pan-y' : 'none';
+        this.draw();
+    }
+
+    draw() {
+        const art = this.draft?.art;
+        if (!art || $('art-editor').hidden) return;
+        const ctx = this.canvas.getContext('2d', { alpha:false });
+        const frame = $('layer-frame');
+        frame.hidden = true;
+        try {
+            const layout = planArtwork(ctx, this.sample, art, this.drag?.key);
+            this.layout = layout;
+            const scale = Math.min(1,8192 / layout.height);
+            const w = Math.ceil(PRINT_WIDTH * scale), h = Math.ceil(layout.height * scale);
+            if (this.canvas.width !== w) this.canvas.width = w;
+            if (this.canvas.height !== h) this.canvas.height = h;
+            ctx.setTransform(scale,0,0,scale,0,0);
+            ctx.clearRect(0,0,PRINT_WIDTH,layout.height);
+            paintArtwork(ctx, layout, art, this.image);
+            const box = layout.boxes.find(b => b.key === this.layer);
+            const background = this.section === 'background';
+            const shifted = layout.boxes.some(b => b.shift > .5);
+            $('art-hint').textContent = this.clean ? '导出时自动代入真实信息' :
+                background ? (art.photo ? '拖动背景调整裁切位置' : '可上传自己的照片') :
+                shifted ? '有重叠，已自动向下避让' : '点选文字，拖动调整位置';
+            if (this.clean || background) return;
+            frame.hidden = false;
+            Object.assign(frame.style, {
+                left:(box.left - 8) / PRINT_WIDTH * 100 + '%',
+                top:(box.top - 4) / layout.height * 100 + '%',
+                width:(box.right - box.left + 16) / PRINT_WIDTH * 100 + '%',
+                height:(box.bottom - box.top + 8) / layout.height * 100 + '%'
+            });
+        } catch {
+            this.layout = null;
+            this.canvas.width = PRINT_WIDTH;
+            this.canvas.height = 160;
+            $('art-hint').textContent = '排版过长，请换回示例、缩小字号或增大行宽';
+        }
+    }
+
+    move(x, y) {
+        this.field.x = bound(Math.round(x),0,PRINT_WIDTH);
+        this.field.y = bound(Math.round(y),0,PRINT_HEIGHT);
+    }
+
+    pointers() {
+        const canvas = this.canvas;
+        const point = e => {
+            const rect = canvas.getBoundingClientRect();
+            return [(e.clientX - rect.left) * PRINT_WIDTH / rect.width, (e.clientY - rect.top) * this.layout.height / rect.height];
+        };
+        on('print-canvas','pointerdown', e => {
+            if (!this.layout || this.clean || this.drag || e.button !== 0 || !e.isPrimary) return;
+            const [x,y] = point(e);
+            const art = this.draft.art;
+            let key = '';
+            if (this.section === 'fields') {
+                let nearest = 30;
+                for (const b of this.layout.boxes) {
+                    const dist = Math.hypot(Math.max(0,b.left - x,x - b.right), Math.max(0,b.top - y,y - b.bottom));
+                    if (dist < nearest) { nearest = dist; key = b.key; }
+                }
+                if (!key) return;
+                this.layer = key;
+                this.sync();
+            } else if (!this.image) return;
+            canvas.setPointerCapture(e.pointerId);
+            this.drag = { id:e.pointerId, x,y, key, startX:this.field.x, startY:this.field.y, panX:art.panX, panY:art.panY };
+        });
+        on('print-canvas','pointermove', e => {
+            const d = this.drag;
+            if (!this.layout || !d || d.id !== e.pointerId) return;
+            const [x,y] = point(e);
+            const dx = x - d.x, dy = y - d.y;
+            if (!d.moved) {
+                if (Math.hypot(dx,dy) < 5) return;
+                this.snapshot();
+                d.moved = true;
+            }
+            if (d.key) this.move(d.startX + dx, d.startY + dy);
+            else {
+                const a = this.draft.art;
+                const { naturalWidth:w, naturalHeight:h } = this.image;
+                const scale = Math.max(PRINT_WIDTH/w, this.layout.height/h) * a.zoom / 100;
+                const pan = (start, space, delta) => space > 1 ? bound(Math.round(start - delta * 100 / space),0,100) : start;
+                a.panX = pan(d.panX, w*scale - PRINT_WIDTH, dx);
+                a.panY = pan(d.panY, h*scale - this.layout.height, dy);
+            }
+            if (!this.paintFrame) this.paintFrame = requestAnimationFrame(() => { this.paintFrame = null; this.draw(); });
+        });
+        const release = e => {
+            if (this.drag?.id !== e.pointerId) return;
+            this.drag = null;
+            this.sync();
+        };
+        for (const event of ['pointerup','pointercancel','lostpointercapture']) on('print-canvas',event,release);
+        on('print-canvas','keydown', e => {
+            if (this.clean || this.section !== 'fields') return;
+            const dir = {ArrowUp:[0,-1], ArrowDown:[0,1], ArrowLeft:[-1,0], ArrowRight:[1,0]}[e.key];
+            if (!dir) return;
+            e.preventDefault();
+            if (!e.repeat) this.snapshot();
+            const step = e.shiftKey ? 10 : 1;
+            this.move(this.field.x + dir[0] * step, this.field.y + dir[1] * step);
+            this.sync();
+        });
     }
 }
 
@@ -4526,7 +5622,7 @@ class Workbench {
                 this.app.present(g.receipt);
                 return this.app.sharing.show();
             case 'text':
-                return this.showText(formatCard(g.receipt), '扣卡文字');
+                return this.showText(this.app.sharing.text(g.receipt), '扣卡文字');
             case 'copy':
                 return this.copyReceipt(g.receipt);
         }
@@ -4598,7 +5694,7 @@ class Workbench {
         this.app.present(receipt);
         const sharing = this.app.sharing;
         if (sharing.format === 'text') {
-            return this.copy(formatCard(receipt), receipt.name + ' 的文字');
+            return this.copy(sharing.text(receipt), receipt.name + ' 的文字');
         }
         const clipboard = supportsPngCopy() && prepareClipboard('image/png');
         let ok = false;
@@ -4739,7 +5835,7 @@ class Orders {
             on(id, 'paste', e => {
                 const text = pastedOrders(e.clipboardData);
                 if (!text) return;
-                const identity = templateIdentity(text);
+                const identity = this.identify(text);
                 const parsed = identity.card ? [] : readOrders(text, this.manager);
                 if (!identity.name && !identity.card && !parsed.some(o => o.isValid || o.payout !== null || o.team !== null)) return;
                 e.preventDefault();
@@ -4761,7 +5857,7 @@ class Orders {
             const text = e.data?.includes('\n') ? e.data : e.target.value;
             if (!text.includes('\n')) return;
             const orders = readOrders(text, this.manager);
-            if (orders.some(o => o.isValid || o.payout !== null || o.team !== null) || templateIdentity(text).card) {
+            if (orders.some(o => o.isValid || o.payout !== null || o.team !== null) || this.identify(text).card) {
                 e.target.value = prior || '';
                 return this.receiveProject(text, orders);
             }
@@ -4799,6 +5895,24 @@ class Orders {
         });
     }
 
+    identify(text) {
+        const identity = templateIdentity(text);
+        const designs = this.app.studio?.state.items || [];
+        if (!designs.length || !/\d{4}\.\d\d\.\d\d/.test(text) || !/\d\d:\d\d/.test(text)) return identity;
+        // Custom labels can look exactly like incoming order fields. A complete
+        // match to an existing receipt may select its owner, never add an order.
+        const source = text.trim().replace(/\r\n?/g, '\n');
+        const receipts = new Set([this.app.sharing.receipt, ...(this.manager.batch?.receipts || []).map(r => r.receipt)]);
+        const owners = new Set();
+        for (const receipt of receipts) {
+            if (!receipt || !source.includes(receipt.name) || !source.includes(receipt.dateStr) || !source.includes(receipt.timeStr)) continue;
+            if (designs.some(s => fillTicket(s.text,receipt).trim().replace(/\r\n?/g,'\n') === source)) owners.add(receipt.name);
+        }
+        if (!owners.size) return identity;
+        if (identity.name) owners.add(identity.name);
+        return { card:true, name:owners.values().next().value, conflict:owners.size !== 1 || identity.conflict };
+    }
+
     async pasteProject() {
         const version = ++this.pasteVersion;
         const before = $('operation-project').value;
@@ -4823,7 +5937,7 @@ class Orders {
             this.pasteQueue.push(text);
             return;
         }
-        if (templateIdentity(text).card) return this.open(text, false);
+        if (this.identify(text).card) return this.open(text, false);
         parsed ||= readOrders(text, this.manager);
         // Keep the field ready for the next paste. Manual inputs and
         // incomplete templates go through review before any change.
@@ -4919,7 +6033,7 @@ class Orders {
         const text = $('extract-order-input').value.trim();
         const output = $('extract-auto-result');
         const button = $('apply-order-extract-btn');
-        const identity = templateIdentity(text);
+        const identity = this.identify(text);
         this.parsed = identity.card ? [] : readOrders(text, this.manager);
         const multiple = this.parsed.length > 1;
         const bad = this.parsed.find(o => o.problem);
@@ -5474,6 +6588,8 @@ class ClubCardApp {
         this.schemes = new SchemeEditor(m, () => this.orders.render());
         this.backup = new Backup(this);
         this.renderClub();
+        this.studio = new ReceiptStudio(this);
+        await this.studio.load();
         this.directory.refresh();
         this.bindEvents();
         this.watchWrites();
@@ -5620,6 +6736,10 @@ class ClubCardApp {
     renderClub() {
         const { locked, clubName, autoLock } = this.manager.config;
         $('club-name').value = $('club-label').textContent = clubName;
+        if (this.studio && !this.sharing.receipt) {
+            this.sharing.setReceipt(null);
+            this.studio.showSource();
+        }
         $('club-name').disabled = locked;
         $('auto-lock').checked = autoLock;
         renderLock('lock-btn', locked);
@@ -5705,7 +6825,6 @@ class ClubCardApp {
 
     present(data) {
         const receipt = $('card-content');
-        receipt.textContent = formatCard(data);
         this.sharing.setReceipt(data);
         receipt.scrollTop = 0;
         this.sharing.labelOwner(this.manager.currentBoss);

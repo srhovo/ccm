@@ -1,0 +1,112 @@
+<div class="title studio-head">
+    <h2><button id="template-toggle" class="text" title="切换文字或图片模版">
+        <span class="badge peach">[icon:receipt]</span><span id="template-type">文字模版</span>[icon:swap]
+    </button></h2>
+    <div class="row" id="receipt-actions">
+        <button id="edit-ticket" class="text">[icon:edit]编辑</button>
+        <button id="copy-only" class="lavender" title="仅复制当前模版，不会再次扣款" disabled>[icon:copy]复制文字</button>
+        <button id="copy-print" class="lavender" hidden disabled>[icon:copy]复制图片</button>
+    </div>
+    <div class="row" id="draft-actions" hidden>
+        <button class="text" id="cancel-design">取消</button>
+        <button class="primary" id="save-design">[icon:check]保存方案</button>
+    </div>
+</div>
+<div id="design-bar" class="row">
+    <label class="design-select">[icon:layers]<select id="design-list" aria-label="使用小票方案"></select>[icon:down]</label>
+    <button id="view-picture" class="text" aria-haspopup="dialog">[icon:picture]图片样式</button>
+</div>
+<p id="design-error" role="alert" class="warning" hidden></p>
+<div id="studio" hidden>
+    <div class="row studio-name">
+        <input id="design-name" maxlength="28" placeholder="输入方案名称" aria-label="方案名称">
+        <span class="counter" id="design-count"></span>
+        <button class="text" id="clone-design">另存为</button>
+    </div>
+    <div class="title try-ticket" hidden id="try-data">
+        <span id="try-name"></span>
+        <button class="text" id="try-receipt" aria-pressed="false">用本次小票试排</button>
+    </div>
+    <div id="type-editor">
+        <div class="row field-actions">
+            <label class="design-select"><select id="text-field" aria-label="选择动态字段"></select>[icon:down]</label>
+            <button class="text" id="insert-field">[icon:plus]插入字段</button>
+        </div>
+        <textarea id="ticket-text" rows="14" maxlength="6000" spellcheck="false" aria-label="文字排版" aria-describedby="text-guide"></textarea>
+        <div id="field-check" aria-live="polite" hidden>
+            <p class="danger" id="missing-fields"></p>
+            <button id="repair-fields" class="text">[icon:plus]补回缺失字段</button>
+        </div>
+        <small id="text-guide">【字段】会自动填入本次数据。可移动字段、改文字和表情，换行与空格会保留。</small>
+        <details open id="text-example">
+            <summary>排版预览<span class="sample-tag">示例数据</span></summary>
+            <div id="text-proof"></div>
+        </details>
+    </div>
+    <div id="art-editor" hidden>
+        <div class="row edit-tools">
+            <div class="choices" id="art-tabs">
+                <button data-art="fields" aria-pressed="true">字段</button>
+                <button data-art="background" aria-pressed="false">背景</button>
+            </div>
+            <button class="text" id="undo-art" disabled>[icon:undo]撤销</button>
+            <button class="text" id="clean-proof">预览</button>
+        </div>
+        <div id="canvas-area">
+            <canvas id="print-canvas" width="1080" height="1640" tabindex="0" aria-label="小票画布，点选并拖动字段，也可以用方向键微调"></canvas>
+            <div id="layer-frame" hidden></div>
+        </div>
+        <div class="title proof-caption"><span class="sample-tag">示例数据</span><small id="art-hint"></small></div>
+        <div id="layer-options">
+            <div class="row">
+                <label class="design-select"><select id="print-layer" aria-label="编辑图片字段"></select>[icon:down]</label>
+                <input type="color" id="print-color" aria-label="文字颜色">
+                <button id="print-bold" aria-label="粗体" aria-pressed="true">B</button>
+            </div>
+            <input id="print-caption" maxlength="100" aria-label="标签或落款文字" hidden>
+            <label class="tune">字号<input id="print-size" type="range" min="22" max="110"><output for="print-size"></output></label>
+            <div class="row placement">
+                <div class="choices" id="print-align" role="group" aria-label="对齐方式">
+                    <button data-align="left">左</button><button data-align="center">中</button><button data-align="right">右</button>
+                </div>
+                <button class="text" id="reset-layer">还原此项</button>
+            </div>
+            <details id="fine-print">
+                <summary>微调位置与宽度</summary>
+                <label class="tune">水平<input id="print-x" type="range" min="0" max="1080"><output for="print-x"></output></label>
+                <label class="tune">垂直<input id="print-y" type="range" min="0" max="1640"><output for="print-y"></output></label>
+                <label class="tune">行宽<input id="print-width" type="range" min="120" max="1048"><output for="print-width"></output></label>
+            </details>
+        </div>
+        <div id="photo-options" hidden>
+            <div class="row art-swatches">
+                <button data-theme="snow" aria-label="暮雪紫">暮雪紫</button>
+                <button data-theme="peach" aria-label="蜜桃粉">蜜桃粉</button>
+                <button data-theme="mint" aria-label="薄荷青">薄荷青</button>
+            </div>
+            <div class="row">
+                <button class="lavender" id="choose-photo">[icon:upload]<span id="photo-label">上传背景图片</span></button>
+                <button id="clear-photo" class="text" hidden>移除</button>
+            </div>
+            <input type="file" accept="image/jpeg,image/png,image/webp" id="print-photo" hidden>
+            <div id="photo-tuning" hidden>
+                <label class="tune">缩放<input id="art-zoom" type="range" min="100" max="300"><output for="art-zoom"></output></label>
+                <label class="tune">水平<input id="art-panX" type="range" min="0" max="100"><output for="art-panX"></output></label>
+                <label class="tune">垂直<input id="art-panY" type="range" min="0" max="100"><output for="art-panY"></output></label>
+                <label class="tune">提亮<input id="art-wash" type="range" min="0" max="100"><output for="art-wash"></output></label>
+            </div>
+            <label class="tune">白底<input id="art-paper" type="range" min="0" max="100"><output for="art-paper"></output></label>
+            <small>照片保存在本机。白底调至 0 可完整展示背景。支持 JPG、PNG、WebP，最大 25 MB。</small>
+        </div>
+    </div>
+    <div class="title design-foot">
+        <button class="text" id="reset-design">还原当前排版</button>
+        <button class="text danger" id="delete-design">[icon:trash]删除方案</button>
+    </div>
+    <div class="row design-files">
+        <button id="import-design">[icon:upload]导入方案</button>
+        <input type="file" id="design-file" accept=".json,application/json" hidden>
+        <button id="export-design">[icon:download]导出方案</button>
+    </div>
+    <small>一套方案包含文字和图片两种排版，最多 5 套。换设备前请单独导出方案，账本备份不含小票样式。</small>
+</div>

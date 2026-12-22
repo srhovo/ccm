@@ -3,16 +3,17 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { Script } from 'node:vm';
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 const src = name => read('./src/' + name);
-const modules = ['storage', 'data', 'manager', 'receipt', 'scenery', 'poster', 'ui', 'sharing', 'directory', 'schemes', 'matching', 'order-reader', 'batch', 'settlement', 'order-panel', 'workbench', 'orders', 'backup', 'app'];
+const modules = ['storage', 'data', 'manager', 'receipt', 'scenery', 'poster', 'ui', 'receipt-art', 'receipt-designs', 'sharing', 'studio', 'directory', 'schemes', 'matching', 'order-reader', 'batch', 'settlement', 'order-panel', 'workbench', 'orders', 'backup', 'app'];
 const script = ["'use strict';", ...modules.map(name => '// ' + name + '.js\n' + src(name + '.js'))].join('\n');
 new Script(script);
-const styles = ['base', 'workspace', 'dialogs', 'responsive', 'workbench'].map(name => src(name + '.css')).join('\n');
+const styles = ['base', 'workspace', 'dialogs', 'responsive', 'workbench', 'studio'].map(name => src(name + '.css')).join('\n');
 const icons = JSON.parse(src('icons.json'));
 const symbols = Object.entries(icons).map(([name, path]) =>
     `<symbol id="i-${name}" viewBox="0 0 24 24"><path d="${path}"/></symbol>`
 ).join('\n');
 const blocks = {
     styles, symbols, script,
+    studio: src('studio.html'),
     dialogs: src('dialogs.html') + src('workbench.html'),
     art: src('membership.svg'),
     empty: src('directory.svg')

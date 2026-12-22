@@ -1,6 +1,6 @@
 // Logical width is 1080. Measure and wrap every value before allocating the
 // bitmap. Very long receipts get a smaller bitmap or a full-text fallback.
-function planPoster(ctx, data, theme) {
+function posterTools(ctx) {
     const segmenter = typeof Intl.Segmenter === 'function'
         ? new Intl.Segmenter('zh', { granularity: 'grapheme' }) : null;
     const font = (size, weight) => weight + ' ' + size + 'px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif';
@@ -23,6 +23,11 @@ function planPoster(ctx, data, theme) {
         return lines;
     }
 
+    return { wrap, font };
+}
+
+function planPoster(ctx, data, theme) {
+    const { wrap, font } = posterTools(ctx);
     const title = wrap(data.clubName, 585, 66, 700);
     const horizon = 318 + (title.length - 1) * 84;
     let y = horizon + 34;
@@ -114,19 +119,21 @@ function drawPoster(ctx, layout, theme) {
     }
 }
 
-async function renderPoster(data, style) {
+async function renderPoster(data, style, art = null) {
     const theme = cardThemes[style];
     const canvas = document.createElement('canvas');
     try {
         const ctx = canvas.getContext('2d', { alpha: false });
         if (!ctx) throw new Error('无法创建画布');
-        const layout = planPoster(ctx, data, theme);
+        const layout = art ? planArtwork(ctx, data, art) : planPoster(ctx, data, theme);
+        const photo = art?.photo ? await photoFor(art.photo) : null;
         const scale = Math.min(1, 8192 / layout.height);
         if (scale < .5) throw new RangeError('图片内容过长');
         canvas.width = Math.ceil(1080 * scale);
         canvas.height = Math.ceil(layout.height * scale);
         ctx.scale(scale, scale);
-        drawPoster(ctx, layout, theme);
+        if (art) paintArtwork(ctx, layout, art, photo);
+        else drawPoster(ctx, layout, theme);
         const png = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
         if (!png?.size) throw new Error('无法生成图片');
         return png;
