@@ -1,6 +1,6 @@
 # CCM · 老板扣卡管理系统
 
-**小票实时预览版**　[在线使用](https://srhovo.github.io/ccm/) · [实时预览](#小票实时预览) · [小票编辑指南](#小票方案) · [逐项验收与使用边界](ACCEPTANCE.md) · [消费项目截图](tests/evidence/project.png) · [结账面板截图](tests/evidence/orca.png)
+**小票实时预览版**　[在线使用](https://srhovo.github.io/ccm/) · [组件性能审计](PERFORMANCE.md) · [实时预览](#小票实时预览) · [小票编辑指南](#小票方案) · [逐项验收与使用边界](ACCEPTANCE.md) · [消费项目截图](tests/evidence/project.png) · [结账面板截图](tests/evidence/orca.png)
 
 打开后，「消费项目」右边有「追加粘贴」，下方始终显示「分单扣款」和「订单整理计算器」。上一试用版 `385e54d` 在连续应用不同老板的订单时，可能把总额计到最后一个老板。使用过这条路径的用户请先导出备份，核对两边的消费流水。升级不会改写已入账的记录。
 
@@ -155,6 +155,8 @@ node tests/studio.cjs
 node tests/studio-offline.cjs
 node tests/live.cjs
 node tests/live-benchmark.cjs
+node tests/invalidation.cjs
+node tests/components.cjs
 node tests/upgrade.cjs
 node tests/orca-compare.cjs ../orca/index.html
 node tests/storage.cjs
@@ -168,6 +170,8 @@ node tests/benchmark.cjs
 `upgrade.cjs` 的可选路径参数对应 `385e54d` 的 HTML。`orca-compare.cjs` 使用上面链接的 ORCA 版本，参数为其本地 HTML 路径。`CCM_TRIAL` 可让离线测试加载待交付的 HTML 文件。设置 `CCM_EVIDENCE=tests/evidence` 再运行 `project-flow.cjs` 可重新生成截图。
 
 - `compare.cjs` 冻结时间，逐项比较原版与新版生成的正式回执、模拟剪贴板、交易、输入框、导出文件及导入重载结果。实时草稿另由 `live.cjs` 验证。
+- `invalidation.cjs` 在跨账户导出、备份改写、搜索、替换订单、切换图文和重开弹窗时验证结果。包含主动制造缺号流水的隔离测试。
+- `components.cjs` 对比 `a9628bb`，覆盖不同关键词与重复查询、导出、订单识别、智能分组、编辑器排版、分单及结账显示。可传入旧版 HTML 路径。性能计时需单独运行，避免和其他浏览器测试争用资源。
 - `live.cjs` 检查图文同步、输入时的账本隔离、分钟刷新、图片像素、换人和删除、复制失败、分单及携带方案升级。`live-benchmark.cjs` 对比搜索、列表更新、排版、结账、CSV 和正式图片。两个脚本都可传入 `fb8fb08` 的 HTML 文件路径作为第一个参数。
 - `random.cjs` 使用固定种子执行 1,000 次操作，每 100 次比较完整备份内容。
 - `browser.cjs` 覆盖增删改查、弹窗焦点、重复点击、剪贴板失败、存储异常、异步读取、长历史、长文本和 14 种视口。

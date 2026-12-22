@@ -111,7 +111,8 @@ async function readDesign(file) {
     if (art?.photo != null) {
         if (typeof art.photo !== 'string' || !art.photo.startsWith('data:image/jpeg;base64,')) throw new Error('背景数据异常');
         const bin = atob(art.photo.slice(23));
-        const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
         if (bytes[0] !== 255 || bytes[1] !== 216 || bytes[2] !== 255) throw new Error('背景数据异常');
         art.photo = new Blob([bytes], { type:'image/jpeg' });
     }

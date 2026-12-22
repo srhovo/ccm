@@ -37,6 +37,12 @@ class OrderPanel {
 
     render() {
         const batch = this.work.ledger.current;
+        if (this.head === this.manager.head && this.batch === batch &&
+            this.single === this.work.singleOrders && this.singlePaid === this.work.singlePaid) {
+            return this.manual();
+        }
+        this.single = this.work.singleOrders;
+        this.singlePaid = this.work.singlePaid;
         this.batch = batch;
         this.head = this.manager.head;
         const currentOrders = this.orders;

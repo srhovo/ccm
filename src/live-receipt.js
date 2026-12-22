@@ -56,10 +56,10 @@ class LiveReceipt {
             caption = group.problem ? '分单待核对 · ' + group.problem : '分单预览 · ' + data.name + ' · 未扣款';
         } else {
             const wrong = projects.length && app.orders.wrongAccount();
-            const projectText = wrong ? '' : projects.length ? m.previewProjects(projects)
+            const projectText = wrong ? '' : projects.length ? m.projectPreview().text
                 : input ? '\n' + input : '';
             const mode = !projectText && amount && !wrong ? 'recharge' : 'consume';
-            const value = projects.length ? m.getCurrentProjectsTotal() : m.parseMoney(amount);
+            const value = projects.length ? m.projectPreview().total : m.parseMoney(amount);
             const boss = { ...selected, name:selected?.name || '', coHolder:$('co-holder').value };
             caption = '实时预览 · 未记账';
             if (wrong) caption = '待扣项目与当前老板不符';

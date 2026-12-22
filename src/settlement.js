@@ -12,7 +12,8 @@ function payText(units) {
     const fraction = digits.slice(-6).replace(/0+$/, '');
     return digits.slice(0, -6) + (fraction ? '.' + fraction : '');
 }
-const payOrder = (a, b) => b.total - a.total || a.name.localeCompare(b.name, 'zh-Hans-CN');
+const payNames = new Intl.Collator('zh-Hans-CN');
+const payOrder = (a, b) => b.total - a.total || payNames.compare(a.name, b.name);
 
 function settlementFor(orders) {
     const people = new Map();
@@ -30,7 +31,7 @@ function settlementFor(orders) {
         const label = `${i + 1}. ${o.paiDan || '未知派单'} / ${o.bossName || '未知老板'} / ${o.projectType || '未填类型'}${o.duration ? ' / ' + o.duration : ''}`;
         const names = o.peiwanNames;
         const error = !names.length ? '缺少陪陪' : amount === null ? '到手缺失或无效'
-            : new Set(names).size !== names.length ? '同一单内陪陪重名' : '';
+            : names.length > 1 && new Set(names).size !== names.length ? '同一单内陪陪重名' : '';
         if (error) issues.push('第 ' + (i + 1) + ' 单' + error);
         const total = error ? null : amount * names.length;
         projects.push({ label, names, amount, total, note: o.note });
@@ -95,68 +96,94 @@ function smartSettlement(orders, people) {
         if (!sources.has(amount)) sources.set(amount, new Set());
         names.forEach(name => sources.get(amount).add(name));
     }
-    const totals = [...new Set(positive.map(p => p.total))].sort((a, b) => a - b);
+    const frequencies = new Map();
+    for (const p of positive) frequencies.set(p.total, (frequencies.get(p.total) || 0) + 1);
+    const totals = [...frequencies.keys()].sort((a, b) => a - b);
+    const support = new Uint8Array(totals.length);
+    for (let i = totals.length - 1; i >= 0; i--) {
+        support[i] = (support[i + 1] || 0) + frequencies.get(totals[i]);
+    }
     const values = new Set([...sources.keys(), ...totals]);
     totals.forEach((v, i) => { for (let j = 0; j < i; j++) values.add(v - totals[j]); });
     const ranked = [];
     for (const amount of values) {
-        const support = positive.filter(p => p.total >= amount).length;
-        if (support < 3) continue;
-        const score = support + positive.filter(p => p.total === amount).length * 3 + (sources.has(amount) ? 12 : 0);
+        // Look up how many people can participate without allocating a
+        // filtered copy for each value or changing the order of participants.
+        let low = 0, high = totals.length;
+        while (low < high) {
+            const mid = (low + high) >>> 1;
+            if (totals[mid] < amount) low = mid + 1;
+            else high = mid;
+        }
+        if (!support[low] || support[low] < 3) continue;
+        const score = support[low] + (frequencies.get(amount) || 0) * 3 + (sources.has(amount) ? 12 : 0);
         ranked.push({ amount, score });
     }
     ranked.sort((a, b) => b.score - a.score || a.amount - b.amount);
     const shortlist = ranked.filter((v, i) => i < 20 || sources.has(v.amount));
     const candidates = shortlist.slice(0, 24).map(v => v.amount).sort((a, b) => a - b);
     const limit = Math.min(4, Math.floor((baseline - 1) / 3), candidates.length);
-    let best = { amounts: [], masks: positive.map(() => 0), labor: baseline, solos: baseline, touches: 0 };
-    function consider(amounts) {
-        const count = amounts.length;
-        const sums = [0], bits = [0];
-        for (let mask = 1; mask < 1 << count; mask++) {
-            const bit = mask & -mask;
-            sums.push(sums[mask ^ bit] + amounts[Math.log2(bit)]);
-            bits.push(bits[mask ^ bit] + 1);
-        }
-        const usage = Array(count).fill(0);
-        const masks = [];
+    let best = { amounts: [], masks: new Uint8Array(baseline), labor: baseline, solos: baseline, touches: 0 };
+    // At most four groups. Reuse the 16 subset slots and precompute which
+    // people appeared in each source group. Keep candidate and mask order.
+    const related = candidates.map(amount => {
+        const names = sources.get(amount);
+        return Uint8Array.from(positive, p => names?.has(p.name) ? 1 : 0);
+    });
+    const bits = new Uint8Array(16), sums = new Float64Array(16);
+    for (let i = 1; i < 16; i++) bits[i] = bits[i >> 1] + (i & 1);
+    const masks = new Uint8Array(baseline), usage = new Uint8Array(4);
+    const amounts = [], members = [];
+    function consider(count, possibleExact) {
+        // Each non-exact payout costs at least one individual transfer.
+        // Duplicate subset sums overestimate coverage, so this bound can
+        // only discard strictly worse plans. Ties must still be evaluated.
+        if (3 * count + baseline - possibleExact > best.labor) return;
+        usage.fill(0);
         let solos = 0, touches = 0;
-        for (const p of positive) {
+        const size = 1 << count;
+        for (let j = 0; j < baseline; j++) {
+            const due = positive[j].total;
             let affinity = 0;
-            for (let i = 0; i < count; i++) if (sources.get(amounts[i])?.has(p.name)) affinity |= 1 << i;
+            for (let i = 0; i < count; i++) affinity |= members[i][j] << i;
             let chosen = 0, score = 0;
-            for (let mask = 1; mask < sums.length; mask++) {
-                if (sums[mask] > p.total) continue;
-                // Exact payout, then source affinity, then number of groups,
-                // then largest remainder. Keep the first mask on ties.
-                const rank = (sums[mask] === p.total ? 100 : 0) + bits[mask & affinity] * 10 + bits[mask];
+            for (let mask = 1; mask < size; mask++) {
+                if (sums[mask] > due) continue;
+                const rank = (sums[mask] === due ? 100 : 0) + bits[mask & affinity] * 10 + bits[mask];
                 if (rank > score || (rank === score && sums[mask] < sums[chosen])) {
                     chosen = mask;
                     score = rank;
                 }
             }
-            if (p.total !== sums[chosen]) solos++;
+            if (due !== sums[chosen]) solos++;
             if (count * 3 + solos > best.labor) return;
-            masks.push(chosen);
+            masks[j] = chosen;
             touches += bits[chosen];
             for (let i = 0; i < count; i++) if (chosen & (1 << i)) usage[i]++;
         }
-        if (usage.some(n => n < 3)) return;
+        for (let i = 0; i < count; i++) if (usage[i] < 3) return;
         const labor = count * 3 + solos;
         if (labor < best.labor || (labor === best.labor && (solos < best.solos ||
             (solos === best.solos && touches > best.touches)))) {
-            best = { amounts: [...amounts], masks, labor, solos, touches };
+            best = { amounts: amounts.slice(0,count), masks:masks.slice(), labor, solos, touches };
         }
     }
-    function combine(start, need, amounts) {
-        if (!need) return consider(amounts);
-        for (let i = start; i <= candidates.length - need; i++) {
-            amounts.push(candidates[i]);
-            combine(i + 1, need - 1, amounts);
-            amounts.pop();
+    function combine(start, depth, count, covered) {
+        const offset = 1 << depth;
+        for (let i = start; i <= candidates.length - (count - depth); i++) {
+            amounts[depth] = candidates[i];
+            members[depth] = related[i];
+            let next = covered;
+            for (let mask = 0; mask < offset; mask++) {
+                const sum = sums[mask] + candidates[i];
+                sums[offset + mask] = sum;
+                next += frequencies.get(sum) || 0;
+            }
+            if (depth + 1 === count) consider(count, next);
+            else combine(i + 1, depth + 1, count, next);
         }
     }
-    for (let k = 1; k <= limit && k * 3 <= best.labor; k++) combine(0, k, []);
+    for (let k = 1; k <= limit && k * 3 <= best.labor; k++) combine(0, 0, k, 0);
     const groups = best.amounts.map((amount, i) => ({
         amount, names: positive.filter((p, j) => best.masks[j] & (1 << i)).map(p => p.name)
     }));

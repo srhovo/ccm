@@ -275,15 +275,51 @@ class LedgerStore {
             read(s.meta.get('head'), head => {
                 if (head?.version !== version) throw conflict();
                 const bosses = Object.create(null);
+                const active = [];
                 for (const row of rows) {
                     const { name, coHolder, totalRecharge, remaining, notes, createdAt, updatedAt } = row;
                     const boss = { name, coHolder, totalRecharge, remaining, notes, records: [], createdAt, updatedAt };
                     bosses[name] = boss;
-                    if (!row.count) continue;
-                    read(s.records.getAll(recordKeys(row.id, 0, row.count)), records => {
-                        if (records.length !== row.count) throw inconsistent();
-                        boss.records = records;
-                    });
+                    if (row.count) active.push(row);
+                }
+                // Keep JSON in directory order. Read neighbouring account ids
+                // together, skipping gaps (including a recoverable deletion).
+                // Verify every key in a shared range before assigning records.
+                active.sort((a,b) => a.id - b.id);
+                for (let start = 0; start < active.length;) {
+                    const first = active[start];
+                    let end = start + 1, count = first.count;
+                    while (end < active.length && active[end].id === active[end-1].id + 1 &&
+                        count + active[end].count <= 1024) {
+                        count += active[end++].count;
+                    }
+                    if (end === start + 1) {
+                        read(s.records.getAll(recordKeys(first.id, 0, first.count)), records => {
+                            if (records.length !== first.count) throw inconsistent();
+                            bosses[first.name].records = records;
+                        });
+                    } else {
+                        const chunk = active.slice(start, end);
+                        const last = chunk.at(-1);
+                        const range = IDBKeyRange.bound([first.id,0],[last.id,last.count-1]);
+                        read(s.records.getAllKeys(range), keys => {
+                            if (keys.length !== count) throw inconsistent();
+                            let index = 0;
+                            for (const row of chunk) for (let j = 0; j < row.count; j++) {
+                                const key = keys[index++];
+                                if (key.length !== 2 || key[0] !== row.id || key[1] !== j) throw inconsistent();
+                            }
+                        });
+                        read(s.records.getAll(range), records => {
+                            if (records.length !== count) throw inconsistent();
+                            let index = 0;
+                            for (const row of chunk) {
+                                bosses[row.name].records = records.slice(index, index + row.count);
+                                index += row.count;
+                            }
+                        });
+                    }
+                    start = end;
                 }
                 done(bosses);
             });

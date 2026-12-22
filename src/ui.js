@@ -1,4 +1,8 @@
 const $ = id => document.getElementById(id);
+function showValue(id, value) {
+    const node = $(id), text = String(value);
+    if (node.textContent !== text) node.textContent = text;
+}
 function reportFailure(error) {
     const message = storageMessage(error);
     $('storage-state').textContent = message;
@@ -7,8 +11,10 @@ function reportFailure(error) {
 }
 function handled(handler) {
     return event => {
-        try { Promise.resolve(handler(event)).catch(reportFailure); }
-        catch (error) { reportFailure(error); }
+        try {
+            const result = handler(event);
+            if (result?.then) Promise.resolve(result).catch(reportFailure);
+        } catch (error) { reportFailure(error); }
     };
 }
 const on = (id, type, handler) => $(id).addEventListener(type, handled(handler));

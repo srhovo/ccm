@@ -3,24 +3,46 @@ function templateKey(value) {
         .replace(/[\s\u200B\uFEFF]/gu, '').replace(/^[^\p{L}\p{N}]+/u, '').replace(/[】\]]$/, '');
 }
 
-// Read only explicit owner fields. Keep the raw value for exact lookup, including
-// stylised letters, internal spaces, emoji joiners and literal @ in stored names.
-function templateIdentity(text) {
-    const names = new Set();
-    let card = false;
-    let prices = 0;
+// Share one normalized pass between owner detection, receipt protection
+// and order splitting. Drop the clipboard text at the end of this event.
+let lastTemplate;
+function scanTemplate(text) {
+    if (lastTemplate?.text === text) return lastTemplate;
+    const entries = [];
+    let gap = false;
     for (const line of text.split(/\r\n?|\n|\u2028|\u2029/)) {
         const colon = line.search(/[:：]/);
-        if (colon < 0) continue;
-        const key = templateKey(line.slice(0, colon));
-        const member = /^(?:尊贵的|感谢)?VIP会员(?:姓名|昵称)?$/i.test(key);
-        if (key === '总价' || key === '总额') prices++;
-        if (member || /^(?:VIP总充值|剩余金额|本次消费|本次充值)$/i.test(key)) card = true;
-        if (!member && key !== '客户' && !/^老板(?:姓名|昵称|名)?$/.test(key)) continue;
-        const name = line.slice(colon + 1).trim();
-        if (name) names.add(name);
+        if (colon < 0) {
+            if (!line.trim()) gap = true;
+            continue;
+        }
+        const label = line.slice(0, colon);
+        const key = ORDER_FIELDS.has(label) ? label : templateKey(label);
+        const field = ORDER_FIELDS.get(key);
+        entries.push({ key, field, value:line.slice(colon + 1).trim(), gap });
+        if (field) gap = false;
     }
-    return { name: names.values().next().value || '', card, conflict: names.size > 1 || prices > 1 };
+    if (!lastTemplate) queueMicrotask(() => { lastTemplate = null; });
+    return lastTemplate = { text, entries };
+}
+
+// Keep exact names including stylised letters, internal spaces and emoji.
+function templateIdentity(text) {
+    const scan = scanTemplate(text);
+    if (scan.identity) return scan.identity;
+    const names = new Set();
+    let card = false, prices = 0;
+    for (const {key, field, value} of scan.entries) {
+        if (field === '总价') prices++;
+        if (field === '老板') {
+            if (value) names.add(value);
+        } else if (!field) {
+            const member = /^(?:尊贵的|感谢)?VIP会员(?:姓名|昵称)?$/i.test(key);
+            if (member || /^(?:VIP总充值|剩余金额|本次消费|本次充值)$/i.test(key)) card = true;
+            if (member && value) names.add(value);
+        }
+    }
+    return scan.identity = { name:names.values().next().value || '', card, conflict:names.size > 1 || prices > 1 };
 }
 
 const ownerIndexes = new WeakMap();

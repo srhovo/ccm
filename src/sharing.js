@@ -157,9 +157,15 @@ class ReceiptSharing {
 
     showText() {
         this.frameVersion++;
-        cancelAnimationFrame(this.frame);
+        if (this.frame != null) cancelAnimationFrame(this.frame);
+        this.frame = null;
         if (this.thumbnailUrl) URL.revokeObjectURL(this.thumbnailUrl);
         this.thumbnailUrl = null;
+        if (this.liveCanvas) {
+            this.liveCanvas.width = this.liveCanvas.height = 1;
+            this.liveCanvas = null;
+        }
+        if ($('thumbnail').hidden && !$('thumbnail').firstChild && !$('card-content').hidden) return;
         $('thumbnail').hidden = true;
         if ($('thumbnail').firstChild) $('thumbnail').replaceChildren();
         $('card-content').hidden = false;
@@ -169,11 +175,14 @@ class ReceiptSharing {
         if (this.format === 'image' && this.live && !$('receipt-ticket').hidden) {
             if (this.thumbnailUrl) URL.revokeObjectURL(this.thumbnailUrl);
             this.thumbnailUrl = null;
-            const version = ++this.frameVersion;
-            cancelAnimationFrame(this.frame);
-            this.frame = requestAnimationFrame(() => this.drawLive(version));
+            this.frameVersion++;
+            if (this.frame == null) this.frame = requestAnimationFrame(() => {
+                this.frame = null;
+                this.drawLive(this.frameVersion);
+            });
             return;
         }
+        // Also invalidate a frame already awaiting background image decoding.
         this.showText();
         if (this.format !== 'image' || !this.receipt || $('receipt-ticket').hidden) return;
         const task = this.image();
@@ -198,7 +207,7 @@ class ReceiptSharing {
         const art = this.design?.art;
         try {
             const photo = art?.photo ? await photoFor(art.photo) : null;
-            if (version !== this.frameVersion || !this.live || $('receipt-ticket').hidden) return;
+            if (version !== this.frameVersion || !this.live || this.format !== 'image' || $('receipt-ticket').hidden) return;
             const canvas = this.liveCanvas ||= document.createElement('canvas');
             // Keep the font environment the same on the first and subsequent frames.
             if (canvas.parentNode !== $('thumbnail')) $('thumbnail').replaceChildren(canvas);

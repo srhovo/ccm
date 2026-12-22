@@ -70,8 +70,11 @@ class Directory {
 
     // Limit initial DOM size without imposing a limit on searchable accounts.
     drawRows() {
-        const names = this.matches.slice(0, this.limit);
         const current = this.manager.currentBoss;
+        const last = this.drawn;
+        if (last && last.matches === this.matches && last.head === this.manager.head &&
+            last.limit === this.limit && last.current === current) return;
+        const names = this.matches.slice(0, this.limit);
         if (current && !names.includes(current) && this.matches.includes(current)) names.unshift(current);
         const visible = new Set(names);
         $('more-bosses').hidden = visible.size >= this.matches.length;
@@ -104,21 +107,22 @@ class Directory {
             }
             button.title = name + ' · ' + balance + ' · ' + total;
         });
+        this.drawn = { matches:this.matches, head:this.manager.head, limit:this.limit, current };
     }
 
     refresh() {
-        $('boss-count').textContent = this.manager.getBossCount();
+        showValue('boss-count', this.manager.getBossCount());
         this.filter();
         const boss = this.manager.currentBoss && this.manager.findBossByName(this.manager.currentBoss);
         const wide = boss && (boss.name.length > 12 || boss.coHolder.length > 18 ||
             boss.totalRecharge >= 10000 || boss.remaining >= 10000);
         $('current-boss-info').classList.toggle('wide', Boolean(wide));
-        $('current-name').textContent = boss?.name || '未选择老板';
-        $('current-holder').textContent = boss?.coHolder || '—';
+        showValue('current-name', boss?.name || '未选择老板');
+        showValue('current-holder', boss?.coHolder || '—');
         this.app.orders.warn();
         this.app.sharing.labelOwner(boss?.name);
         for (const [id, key] of [['current-balance', 'remaining'], ['current-total', 'totalRecharge']]) {
-            $(id).textContent = boss ? '¥ ' + this.manager.formatMoney(boss[key]) : '—';
+            showValue(id, boss ? '¥ ' + this.manager.formatMoney(boss[key]) : '—');
         }
     }
 
@@ -130,7 +134,7 @@ class Directory {
             this.searchVersion = this.manager.searchVersion;
         }
         this.drawRows();
-        $('boss-stats').textContent = `搜索到 ${this.matches.length} 位老板`;
+        showValue('boss-stats', `搜索到 ${this.matches.length} 位老板`);
         $('boss-list').hidden = !this.matches.length;
         const empty = $('empty-list');
         empty.hidden = this.matches.length > 0;

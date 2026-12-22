@@ -161,7 +161,7 @@ class Backup {
             this.setImportValidateState('idle', '等待数据');
             return;
         }
-        const result = this.manager.validateImportPayload(raw);
+        const result = this.manager.validateImportPayload(raw, true);
         if (result.ok) {
             this.setImportValidateState('ok', `可导入 ${result.bossCount} 位老板 / ${result.recordCount} 条记录`);
         } else {
@@ -181,6 +181,7 @@ class Backup {
     }
 
     resetImportFileState() {
+        this.manager.discardImport();
         this.importText = null;
         $('import-data').readOnly = false;
         const input = $('import-file-input');
@@ -212,6 +213,7 @@ class Backup {
 
     async handleImportFileSelection(file) {
         const version = ++this.version;
+        this.manager.discardImport();
         const fileName = $('import-file-name');
         if (!file) {
             this.resetImportFileState();

@@ -16,20 +16,11 @@ function orderFields(raw) {
         fields = new Map();
         problem = '';
     }
-    const entries = [];
-    let gap = false;
-    for (const line of raw.split(/\r\n?|\n|\u2028|\u2029/)) {
-        if (!line.trim()) gap = true;
-        const colon = line.search(/[:：]/);
-        if (colon < 0) continue;
-        const key = ORDER_FIELDS.get(templateKey(line.slice(0, colon)));
-        if (!key) continue;
-        entries.push({ key, value: line.slice(colon + 1).trim(), gap });
-        gap = false;
-    }
-    const anchor = key => ['派单', '老板', '陪陪'].includes(key);
-    for (const [i, { key, value, gap }] of entries.entries()) {
-        const next = entries[i + 1]?.key;
+    const entries = scanTemplate(raw).entries.filter(e => e.field);
+    const anchor = key => key === '派单' || key === '老板' || key === '陪陪';
+    for (let i = 0; i < entries.length; i++) {
+        const {field:key, value, gap} = entries[i];
+        const next = entries[i + 1]?.field;
         const body = fields.has('总价') || fields.has('到手') || fields.has('类型') || fields.has('团抽');
         // An omitted first field must not cause the next order's owner to
         // be attached to the previous order. Ignore incidental blank lines.
@@ -82,9 +73,11 @@ function orderText(plain, html) {
     const rich = html.replace(/<br\s*\/?>|<\/(?:div|p|li|tr|section|article)>/gi, '\n')
         .replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<')
         .replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+    if (!plain.trim()) return rich;
+    if (rich.trim() === plain.trim()) return plain;
     const count = text => orderFields(text).filter(row => row.fields.has('陪陪') &&
         (row.fields.has('总价') || row.fields.has('到手'))).length;
-    return !plain.trim() || count(rich) > count(plain) ? rich : plain;
+    return count(rich) > count(plain) ? rich : plain;
 }
 
 function numericField(value) {
@@ -117,10 +110,17 @@ function readOrders(raw, manager) {
     });
 }
 
+// Every edit to a batch replaces affected order objects. Never retain
+// previous batch text after the corresponding orders have been discarded.
+const orderKeys = new WeakMap();
 function sameOrderKey(o) {
+    const cached = orderKeys.get(o);
+    if (cached !== undefined) return cached;
     const terms = o.originalTerms || o;
-    return JSON.stringify([o.bossName, o.paiDan, o.peiwanNames, o.projectType, o.duration,
+    const key = JSON.stringify([o.bossName, o.paiDan, o.peiwanNames, o.projectType, o.duration,
         o.amount, terms.payout, terms.team, o.dispatch, o.note]);
+    orderKeys.set(o, key);
+    return key;
 }
 
 function repeatedOrders(orders, previous = []) {

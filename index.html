@@ -1849,15 +1849,51 @@ class LedgerStore {
             read(s.meta.get('head'), head => {
                 if (head?.version !== version) throw conflict();
                 const bosses = Object.create(null);
+                const active = [];
                 for (const row of rows) {
                     const { name, coHolder, totalRecharge, remaining, notes, createdAt, updatedAt } = row;
                     const boss = { name, coHolder, totalRecharge, remaining, notes, records: [], createdAt, updatedAt };
                     bosses[name] = boss;
-                    if (!row.count) continue;
-                    read(s.records.getAll(recordKeys(row.id, 0, row.count)), records => {
-                        if (records.length !== row.count) throw inconsistent();
-                        boss.records = records;
-                    });
+                    if (row.count) active.push(row);
+                }
+                // Keep JSON in directory order. Read neighbouring account ids
+                // together, skipping gaps (including a recoverable deletion).
+                // Verify every key in a shared range before assigning records.
+                active.sort((a,b) => a.id - b.id);
+                for (let start = 0; start < active.length;) {
+                    const first = active[start];
+                    let end = start + 1, count = first.count;
+                    while (end < active.length && active[end].id === active[end-1].id + 1 &&
+                        count + active[end].count <= 1024) {
+                        count += active[end++].count;
+                    }
+                    if (end === start + 1) {
+                        read(s.records.getAll(recordKeys(first.id, 0, first.count)), records => {
+                            if (records.length !== first.count) throw inconsistent();
+                            bosses[first.name].records = records;
+                        });
+                    } else {
+                        const chunk = active.slice(start, end);
+                        const last = chunk.at(-1);
+                        const range = IDBKeyRange.bound([first.id,0],[last.id,last.count-1]);
+                        read(s.records.getAllKeys(range), keys => {
+                            if (keys.length !== count) throw inconsistent();
+                            let index = 0;
+                            for (const row of chunk) for (let j = 0; j < row.count; j++) {
+                                const key = keys[index++];
+                                if (key.length !== 2 || key[0] !== row.id || key[1] !== j) throw inconsistent();
+                            }
+                        });
+                        read(s.records.getAll(range), records => {
+                            if (records.length !== count) throw inconsistent();
+                            let index = 0;
+                            for (const row of chunk) {
+                                bosses[row.name].records = records.slice(index, index + row.count);
+                                index += row.count;
+                            }
+                        });
+                    }
+                    start = end;
                 }
                 done(bosses);
             });
@@ -2030,7 +2066,7 @@ class CardData {
         return result;
     }
 
-    normalizeRecord(raw, strict = false) {
+    normalizeRecord(raw, strict = false, preview) {
         if (!this.isPlainObject(raw)) {
             if (strict) throw new Error('交易记录格式无效');
             return null;
@@ -2040,6 +2076,7 @@ class CardData {
             if (strict) throw new Error('交易记录金额无效');
             return null;
         }
+        if (preview && !raw.timestamp) preview.usesClock = true;
         const record = {
             type: this.normalizeText(raw.type || '记录', 40),
             amount,
@@ -2058,7 +2095,7 @@ class CardData {
         return record;
     }
 
-    normalizeBoss(raw, key, strict = false) {
+    normalizeBoss(raw, key, strict = false, preview) {
         if (!this.isPlainObject(raw)) {
             if (strict) throw new Error(`老板 ${key} 数据格式无效`);
             return null;
@@ -2077,7 +2114,14 @@ class CardData {
         if (raw.records !== undefined && !Array.isArray(raw.records)) {
             if (strict) throw new Error(`老板 ${name} 交易记录格式无效`);
         }
-        const records = (Array.isArray(raw.records) ? raw.records : []).map(item => this.normalizeRecord(item, strict)).filter(Boolean);
+        if (preview && !raw.createdAt) preview.usesClock = true;
+        const records = [];
+        if (Array.isArray(raw.records)) {
+            for (const item of raw.records) {
+                const record = this.normalizeRecord(item, strict, preview);
+                if (record) records.push(record);
+            }
+        }
         return {
             name,
             coHolder: this.normalizeText(raw.coHolder ?? '🈚️', 120, false),
@@ -2090,7 +2134,7 @@ class CardData {
         };
     }
 
-    normalizeBosses(raw, strict = false) {
+    normalizeBosses(raw, strict = false, preview) {
         if (!this.isPlainObject(raw)) {
             if (strict) throw new Error('老板数据格式无效');
             return {};
@@ -2098,7 +2142,7 @@ class CardData {
         const keys = Object.keys(raw);
         const result = Object.create(null);
         keys.forEach(key => {
-            const boss = this.normalizeBoss(raw[key], key, strict);
+            const boss = this.normalizeBoss(raw[key], key, strict, preview);
             if (!boss) return;
             if (Object.prototype.hasOwnProperty.call(result, boss.name)) {
                 if (strict) throw new Error(`老板姓名重复: ${boss.name}`);
@@ -2203,7 +2247,7 @@ class CardData {
 
     // Use the same strict normalizers for preflight and commit. Preview never
     // touches storage, the selection or the running configuration.
-    decodeBackup(text, preview = false) {
+    decodeBackup(text, preview = false, details) {
         const data = JSON.parse(text.replace(/^\uFEFF/, ''));
         if (!this.isPlainObject(data)) throw new Error(preview ? '内容必须是对象' : '导入内容必须是对象');
         if (data.schemaVersion !== undefined && (!Number.isInteger(data.schemaVersion) || data.schemaVersion > 1)) {
@@ -2214,15 +2258,23 @@ class CardData {
         }
         return {
             config: this.normalizeConfig(data.config, true),
-            bosses: this.normalizeBosses(data.bosses, true)
+            bosses: this.normalizeBosses(data.bosses, true, details)
         };
     }
 
-    validateImportPayload(text) {
+    // Reuse strict validation only inside the active import dialog. Legacy
+    // files with missing dates still derive them at the moment of import.
+    #prepared;
+    discardImport() { this.#prepared = null; }
+
+    validateImportPayload(text, prepare = false) {
+        if (prepare) this.discardImport();
         if (typeof text !== 'string' || !text.trim()) return { ok: false, message: '内容为空' };
         try {
-            const { bosses } = this.decodeBackup(text, true);
-            return { ok: true, message: '格式校验通过', ...this.getDataStats(bosses) };
+            const details = {};
+            const data = this.decodeBackup(text, true, details);
+            if (prepare && !details.usesClock) this.#prepared = {text, data};
+            return { ok: true, message: '格式校验通过', ...this.getDataStats(data.bosses) };
         } catch (error) {
             return { ok: false, message: error.message || 'JSON 解析失败' };
         }
@@ -2230,7 +2282,9 @@ class CardData {
 
     async importData(text) {
         try {
-            const data = this.decodeBackup(text);
+            const prepared = this.#prepared;
+            this.discardImport();
+            const data = prepared && prepared.text === text ? prepared.data : this.decodeBackup(text);
             await this.commit({ type: 'replace', ...data });
             this.lastImportError = '';
             return true;
@@ -2249,6 +2303,7 @@ class BossManager extends CardData {
         this.currentSeparatorIndex = 0;
         this.initials = new WeakMap();
         this.searchFields = new WeakMap();
+        this.searches = new Map();
         this.letterCache = new Map();
         this.collator = new Intl.Collator('zh-CN-u-co-pinyin');
     }
@@ -2281,12 +2336,24 @@ class BossManager extends CardData {
         if (this.nameVersion !== this.directoryVersion) {
             this.names = Object.keys(this.bosses);
             this.nameVersion = this.directoryVersion;
-            this.lastSearch = null;
+        }
+        if (this.queryVersion !== this.searchVersion) {
+            this.queryVersion = this.searchVersion;
+            this.searches.clear();
+            this.searchSize = 0;
         }
         if (!keyword.trim()) return this.names.slice();
         const query = keyword.toLowerCase();
-        const last = this.lastSearch;
-        const source = last?.version === this.searchVersion && query.startsWith(last.query) ? last.matches : this.names;
+        const hit = this.searches.get(query);
+        if (hit) {
+            this.searches.delete(query);
+            this.searches.set(query, hit);
+            return hit.slice();
+        }
+        let source = this.names;
+        for (const [prefix, names] of this.searches) {
+            if (names.length < source.length && query.startsWith(prefix)) source = names;
+        }
         const pinyin = /^[a-z0-9]+$/.test(query);
         const matches = source.filter(name => {
             const boss = this.bosses[name];
@@ -2298,7 +2365,17 @@ class BossManager extends CardData {
             return fields[0].includes(query) || fields[1].includes(query) || fields[2].includes(query)
                 || (pinyin && this.initialsFor(boss).includes(query));
         });
-        this.lastSearch = {query,matches,version:this.searchVersion};
+        // Budget retained references as well as queries. Evict the least
+        // recently used results first. Never truncate the actual results.
+        if (query.length <= 120 && matches.length <= 8192) {
+            while (this.searches.size >= 32 || this.searchSize + matches.length > 32768) {
+                const oldest = this.searches.keys().next().value;
+                this.searchSize -= this.searches.get(oldest).length;
+                this.searches.delete(oldest);
+            }
+            this.searches.set(query, matches);
+            this.searchSize += matches.length;
+        }
         return matches.slice();
     }
 
@@ -2655,6 +2732,7 @@ class BossManager extends CardData {
     addProjectToCurrent(projectData) {
         const amount = this.parseMoney(projectData?.amount);
         if (amount === null) return this.currentProjects;
+        this.pendingPreview = null;
         this.currentProjects.push({
             ...projectData,
             peiwanNames: Array.isArray(projectData.peiwanNames) ? projectData.peiwanNames.map(name => this.normalizeText(name, 80)).filter(Boolean) : [],
@@ -2669,15 +2747,28 @@ class BossManager extends CardData {
 
     removeProjectFromCurrent(index) {
         if (index >= 0 && index < this.currentProjects.length) {
+            this.pendingPreview = null;
             this.currentProjects.splice(index, 1);
         }
         return this.currentProjects;
     }
 
     clearCurrentProjects() {
+        this.pendingPreview = null;
         this.currentProjects = [];
         this.resetSeparatorIndex();
         return this.currentProjects;
+    }
+
+    // Read-only input preview. The actual debit always sums the current
+    // projects again, independent of this display cache.
+    projectPreview() {
+        const settings = this.config.separatorSettings;
+        if (this.pendingPreview?.settings !== settings) {
+            const text = this.previewProjects(this.currentProjects);
+            this.pendingPreview = { settings, text, line:text.replace(/\n/g,' '), total:this.getCurrentProjectsTotal() };
+        }
+        return this.pendingPreview;
     }
 
     getCurrentProjectsTotal() {
@@ -2740,6 +2831,13 @@ const cardThemes = {
         rock: '#91c8c3', ridge: '#599f9f', pine: '#38767f', ink: '#25505d', accent: '#127267' }
 };
 
+// Paths here are fixed artwork, independent of user data and canvas scale.
+const sceneryPaths = new Map();
+function sceneryPath(d) {
+    if (!sceneryPaths.has(d)) sceneryPaths.set(d, new Path2D(d));
+    return sceneryPaths.get(d);
+}
+
 function paintScenery(ctx, theme, horizon, height) {
     const { sky, dawn, paper, rock, ridge, pine, ink } = theme;
     function circle(x, y, radius, color) {
@@ -2750,7 +2848,7 @@ function paintScenery(ctx, theme, horizon, height) {
     }
     function path(d, color) {
         ctx.fillStyle = color;
-        ctx.fill(new Path2D(d));
+        ctx.fill(sceneryPath(d));
     }
     function flake(x, y, size) {
         ctx.save();
@@ -2761,7 +2859,7 @@ function paintScenery(ctx, theme, horizon, height) {
         ctx.lineCap = 'round';
         for (let i = 0; i < 6; i++) {
             ctx.rotate(Math.PI / 3);
-            ctx.stroke(new Path2D('M0 0V-1 M-.25 -.78L0 -.55L.25 -.78'));
+            ctx.stroke(sceneryPath('M0 0V-1 M-.25 -.78L0 -.55L.25 -.78'));
         }
         ctx.restore();
     }
@@ -2996,6 +3094,10 @@ async function renderPoster(data, style, art = null) {
 
 // ui.js
 const $ = id => document.getElementById(id);
+function showValue(id, value) {
+    const node = $(id), text = String(value);
+    if (node.textContent !== text) node.textContent = text;
+}
 function reportFailure(error) {
     const message = storageMessage(error);
     $('storage-state').textContent = message;
@@ -3004,8 +3106,10 @@ function reportFailure(error) {
 }
 function handled(handler) {
     return event => {
-        try { Promise.resolve(handler(event)).catch(reportFailure); }
-        catch (error) { reportFailure(error); }
+        try {
+            const result = handler(event);
+            if (result?.then) Promise.resolve(result).catch(reportFailure);
+        } catch (error) { reportFailure(error); }
     };
 }
 const on = (id, type, handler) => $(id).addEventListener(type, handled(handler));
@@ -3213,10 +3317,10 @@ class LiveReceipt {
             caption = group.problem ? '分单待核对 · ' + group.problem : '分单预览 · ' + data.name + ' · 未扣款';
         } else {
             const wrong = projects.length && app.orders.wrongAccount();
-            const projectText = wrong ? '' : projects.length ? m.previewProjects(projects)
+            const projectText = wrong ? '' : projects.length ? m.projectPreview().text
                 : input ? '\n' + input : '';
             const mode = !projectText && amount && !wrong ? 'recharge' : 'consume';
-            const value = projects.length ? m.getCurrentProjectsTotal() : m.parseMoney(amount);
+            const value = projects.length ? m.projectPreview().total : m.parseMoney(amount);
             const boss = { ...selected, name:selected?.name || '', coHolder:$('co-holder').value };
             caption = '实时预览 · 未记账';
             if (wrong) caption = '待扣项目与当前老板不符';
@@ -3290,14 +3394,19 @@ function blankArtwork(theme) {
         fields: Object.fromEntries(Object.entries(PRINT_LAYERS).map(([id, spec]) => [id, { ...spec.defaults }])) };
 }
 
-const photoCache = new WeakMap();
+// Keep only the current decoded image. Other designs and undo steps retain
+// the original immutable JPEG Blob, without pinning every full-size bitmap.
+let photoCache = new WeakMap();
 function photoFor(blob) {
     if (!photoCache.has(blob)) {
         const url = URL.createObjectURL(blob);
         const image = new Image();
         image.src = url;
         const ready = image.decode().then(() => image).finally(() => URL.revokeObjectURL(url));
-        photoCache.set(blob, ready);
+        photoCache = new WeakMap([[blob, ready]]);
+        ready.catch(() => {
+            if (photoCache.get(blob) === ready) photoCache.delete(blob);
+        });
     }
     return photoCache.get(blob);
 }
@@ -3332,7 +3441,7 @@ async function importPhoto(file) {
     }
 }
 
-function planArtwork(ctx, data, art, moving = '') {
+function planArtwork(ctx, data, art, moving = '', measurements) {
     const { font, wrap } = posterTools(ctx);
     const theme = cardThemes[art.theme];
     const boxes = [];
@@ -3343,9 +3452,18 @@ function planArtwork(ctx, data, art, moving = '') {
         const text = f.caption === undefined ? data[key] : fillTicket(f.caption, data);
         const value = (text || '').replace(/^\n/, '') || '—';
         const weight = f.bold ? 700 : 500;
-        const lines = wrap(value, f.width, f.size, weight);
+        // Only editor frames share measurements. Exports always measure
+        // on their own canvas. Recompute collisions even on a cache hit.
+        let metric = measurements?.get(key);
+        if (!metric || metric.ctx !== ctx || metric.value !== value || metric.limit !== f.width ||
+            metric.size !== f.size || metric.weight !== weight) {
+            const lines = wrap(value, f.width, f.size, weight);
+            const width = Math.max(1, ...lines.map(line => ctx.measureText(line).width));
+            metric = {ctx, value, limit:f.width, size:f.size, weight, lines, width};
+            measurements?.set(key, metric);
+        }
+        const {lines, width} = metric;
         const leading = Math.ceil(f.size * 1.36);
-        const width = Math.max(1, ...lines.map(line => ctx.measureText(line).width));
         if (width > PRINT_WIDTH - 32) throw new RangeError('图片内容过宽');
         const offset = width * ({left:0, center:.5, right:1})[f.align];
         const left = bound(f.x - offset, 16, PRINT_WIDTH - 16 - width);
@@ -3530,7 +3648,8 @@ async function readDesign(file) {
     if (art?.photo != null) {
         if (typeof art.photo !== 'string' || !art.photo.startsWith('data:image/jpeg;base64,')) throw new Error('背景数据异常');
         const bin = atob(art.photo.slice(23));
-        const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
         if (bytes[0] !== 255 || bytes[1] !== 216 || bytes[2] !== 255) throw new Error('背景数据异常');
         art.photo = new Blob([bytes], { type:'image/jpeg' });
     }
@@ -3703,9 +3822,15 @@ class ReceiptSharing {
 
     showText() {
         this.frameVersion++;
-        cancelAnimationFrame(this.frame);
+        if (this.frame != null) cancelAnimationFrame(this.frame);
+        this.frame = null;
         if (this.thumbnailUrl) URL.revokeObjectURL(this.thumbnailUrl);
         this.thumbnailUrl = null;
+        if (this.liveCanvas) {
+            this.liveCanvas.width = this.liveCanvas.height = 1;
+            this.liveCanvas = null;
+        }
+        if ($('thumbnail').hidden && !$('thumbnail').firstChild && !$('card-content').hidden) return;
         $('thumbnail').hidden = true;
         if ($('thumbnail').firstChild) $('thumbnail').replaceChildren();
         $('card-content').hidden = false;
@@ -3715,11 +3840,14 @@ class ReceiptSharing {
         if (this.format === 'image' && this.live && !$('receipt-ticket').hidden) {
             if (this.thumbnailUrl) URL.revokeObjectURL(this.thumbnailUrl);
             this.thumbnailUrl = null;
-            const version = ++this.frameVersion;
-            cancelAnimationFrame(this.frame);
-            this.frame = requestAnimationFrame(() => this.drawLive(version));
+            this.frameVersion++;
+            if (this.frame == null) this.frame = requestAnimationFrame(() => {
+                this.frame = null;
+                this.drawLive(this.frameVersion);
+            });
             return;
         }
+        // Also invalidate a frame already awaiting background image decoding.
         this.showText();
         if (this.format !== 'image' || !this.receipt || $('receipt-ticket').hidden) return;
         const task = this.image();
@@ -3744,7 +3872,7 @@ class ReceiptSharing {
         const art = this.design?.art;
         try {
             const photo = art?.photo ? await photoFor(art.photo) : null;
-            if (version !== this.frameVersion || !this.live || $('receipt-ticket').hidden) return;
+            if (version !== this.frameVersion || !this.live || this.format !== 'image' || $('receipt-ticket').hidden) return;
             const canvas = this.liveCanvas ||= document.createElement('canvas');
             // Keep the font environment the same on the first and subsequent frames.
             if (canvas.parentNode !== $('thumbnail')) $('thumbnail').replaceChildren(canvas);
@@ -3908,6 +4036,7 @@ class ReceiptStudio {
         this.store = new DesignStore();
         this.state = designState();
         this.canvas = $('print-canvas');
+        this.measurements = new Map();
         this.history = [];
         this.layer = 'clubName';
         this.sharing.onReceipt = () => {
@@ -3952,9 +4081,8 @@ class ReceiptStudio {
             },
             'choose-photo': () => $('print-photo').click(),
             'clear-photo': () => {
-                this.change(a => { a.photo = null; a.paper = 100; });
                 this.image = null;
-                this.sync();
+                this.change(a => { a.photo = null; a.paper = 100; });
             },
             'print-bold': () => this.change((a,f) => { f.bold = !f.bold; }),
             'print-align': e => {
@@ -4032,7 +4160,7 @@ class ReceiptStudio {
         this.sharing.labelOwner(this.app.manager.currentBoss);
     }
 
-    showSource() {
+    showSource(redraw = true) {
         if (!this.draft) return;
         const receipt = this.sharing.receipt;
         this.real = this.real && !!receipt;
@@ -4043,7 +4171,7 @@ class ReceiptStudio {
         $('try-receipt').setAttribute('aria-pressed', this.real);
         for (const tag of document.querySelectorAll('#studio .sample-tag')) tag.textContent = this.real ? '本次小票' : '示例数据';
         this.proof();
-        this.draw();
+        if (redraw) this.draw();
     }
 
     error(message = '') {
@@ -4082,7 +4210,7 @@ class ReceiptStudio {
     begin(imported) {
         if (!this.draft) this.previousFormat = this.sharing.format;
         const active = imported || this.current;
-        this.draft = active ? { ...active, art:active.art ? structuredClone(active.art) : null }
+        this.draft = active ? { ...active, art:active.art ? this.copyArt(active.art) : null }
             : { name:'', text:PRINT_TEMPLATE, art:null };
         this.dirty = false;
         this.history = [];
@@ -4101,7 +4229,7 @@ class ReceiptStudio {
         $('ticket-text').value = this.draft.text;
         $('save-design').disabled = !this.draft.id && this.full;
         if (!this.draft.id && this.full) this.error('已有 5 套方案。可导出草稿，或取消后选择已有方案编辑或删除。');
-        this.showSource();
+        this.showSource(false);
         this.view();
     }
 
@@ -4112,24 +4240,27 @@ class ReceiptStudio {
     }
 
     view() {
+        this.cancelPaint();
         const image = this.sharing.format === 'image';
         $('type-editor').hidden = image;
         $('art-editor').hidden = !image;
         if (image) {
             this.draft.art ||= blankArtwork(this.sharing.style);
-            this.tab('fields');
+            this.tab('fields', false);
             this.loadPhoto();
         } else this.proof();
     }
 
     finish() {
+        this.cancelPaint();
+        this.measurements.clear();
         this.editing(false);
         this.draft = this.image = this.drag = this.layout = this.sample = null;
         $('try-name').textContent = '';
         this.history = [];
         this.dirty = false;
         this.error();
-        this.canvas.width = 1;
+        this.canvas.width = this.canvas.height = 1;
         $('ticket-text').value = $('design-name').value = '';
         $('text-proof').textContent = '';
         if ($('receipt-panel').getBoundingClientRect().top < 0) $('receipt-panel').scrollIntoView({ block:'start' });
@@ -4243,12 +4374,18 @@ class ReceiptStudio {
 
     // Keep a short history of independent layer objects. Photo Blobs are immutable
     // and shared between snapshots, so dragging never copies a raster.
+    copyArt(art) {
+        const fields = {};
+        for (const key of Object.keys(PRINT_LAYERS)) fields[key] = { ...art.fields[key] };
+        return { ...art, fields };
+    }
+
     snapshot() {
         this.lastControl = null;
         this.dirty = true;
         if (this.history.length >= 25) this.history.shift();
         const art = this.draft.art;
-        this.history.push({ ...art, fields:structuredClone(art.fields) });
+        this.history.push(this.copyArt(art));
         $('undo-art').disabled = false;
     }
 
@@ -4263,11 +4400,11 @@ class ReceiptStudio {
         if (next && next !== this.section) this.tab(next);
     }
 
-    tab(section) {
+    tab(section, refresh = true) {
         this.section = section;
         this.clean = false;
         for (const b of $('art-tabs').children) b.setAttribute('aria-pressed', b.dataset.art === section);
-        this.sync();
+        if (refresh) this.sync();
     }
 
     align(align) {
@@ -4302,7 +4439,7 @@ class ReceiptStudio {
                 const value = kind === 'range' ? el.valueAsNumber : el.value;
                 (group ? this.draft.art : this.field)[key] = value;
                 if (kind === 'range') el.nextElementSibling.value = value;
-                this.draw();
+                this.queuePaint();
             });
             on(id, 'change', () => { this.lastControl = null; });
         };
@@ -4340,14 +4477,27 @@ class ReceiptStudio {
         this.draw();
     }
 
+    cancelPaint() {
+        if (this.paintFrame != null) cancelAnimationFrame(this.paintFrame);
+        this.paintFrame = null;
+    }
+
+    queuePaint() {
+        if (this.paintFrame == null) this.paintFrame = requestAnimationFrame(() => {
+            this.paintFrame = null;
+            this.draw();
+        });
+    }
+
     draw() {
+        this.cancelPaint();
         const art = this.draft?.art;
         if (!art || $('art-editor').hidden) return;
         const ctx = this.canvas.getContext('2d', { alpha:false });
         const frame = $('layer-frame');
         frame.hidden = true;
         try {
-            const layout = planArtwork(ctx, this.sample, art, this.drag?.key);
+            const layout = planArtwork(ctx, this.sample, art, this.drag?.key, this.measurements);
             this.layout = layout;
             const scale = Math.min(1,8192 / layout.height);
             const w = Math.ceil(PRINT_WIDTH * scale), h = Math.ceil(layout.height * scale);
@@ -4390,6 +4540,7 @@ class ReceiptStudio {
             return [(e.clientX - rect.left) * PRINT_WIDTH / rect.width, (e.clientY - rect.top) * this.layout.height / rect.height];
         };
         on('print-canvas','pointerdown', e => {
+            if (this.paintFrame != null) this.draw();
             if (!this.layout || this.clean || this.drag || e.button !== 0 || !e.isPrimary) return;
             const [x,y] = point(e);
             const art = this.draft.art;
@@ -4426,7 +4577,7 @@ class ReceiptStudio {
                 a.panX = pan(d.panX, w*scale - PRINT_WIDTH, dx);
                 a.panY = pan(d.panY, h*scale - this.layout.height, dy);
             }
-            if (!this.paintFrame) this.paintFrame = requestAnimationFrame(() => { this.paintFrame = null; this.draw(); });
+            this.queuePaint();
         });
         const release = e => {
             if (this.drag?.id !== e.pointerId) return;
@@ -4520,8 +4671,11 @@ class Directory {
 
     // Limit initial DOM size without imposing a limit on searchable accounts.
     drawRows() {
-        const names = this.matches.slice(0, this.limit);
         const current = this.manager.currentBoss;
+        const last = this.drawn;
+        if (last && last.matches === this.matches && last.head === this.manager.head &&
+            last.limit === this.limit && last.current === current) return;
+        const names = this.matches.slice(0, this.limit);
         if (current && !names.includes(current) && this.matches.includes(current)) names.unshift(current);
         const visible = new Set(names);
         $('more-bosses').hidden = visible.size >= this.matches.length;
@@ -4554,21 +4708,22 @@ class Directory {
             }
             button.title = name + ' · ' + balance + ' · ' + total;
         });
+        this.drawn = { matches:this.matches, head:this.manager.head, limit:this.limit, current };
     }
 
     refresh() {
-        $('boss-count').textContent = this.manager.getBossCount();
+        showValue('boss-count', this.manager.getBossCount());
         this.filter();
         const boss = this.manager.currentBoss && this.manager.findBossByName(this.manager.currentBoss);
         const wide = boss && (boss.name.length > 12 || boss.coHolder.length > 18 ||
             boss.totalRecharge >= 10000 || boss.remaining >= 10000);
         $('current-boss-info').classList.toggle('wide', Boolean(wide));
-        $('current-name').textContent = boss?.name || '未选择老板';
-        $('current-holder').textContent = boss?.coHolder || '—';
+        showValue('current-name', boss?.name || '未选择老板');
+        showValue('current-holder', boss?.coHolder || '—');
         this.app.orders.warn();
         this.app.sharing.labelOwner(boss?.name);
         for (const [id, key] of [['current-balance', 'remaining'], ['current-total', 'totalRecharge']]) {
-            $(id).textContent = boss ? '¥ ' + this.manager.formatMoney(boss[key]) : '—';
+            showValue(id, boss ? '¥ ' + this.manager.formatMoney(boss[key]) : '—');
         }
     }
 
@@ -4580,7 +4735,7 @@ class Directory {
             this.searchVersion = this.manager.searchVersion;
         }
         this.drawRows();
-        $('boss-stats').textContent = `搜索到 ${this.matches.length} 位老板`;
+        showValue('boss-stats', `搜索到 ${this.matches.length} 位老板`);
         $('boss-list').hidden = !this.matches.length;
         const empty = $('empty-list');
         empty.hidden = this.matches.length > 0;
@@ -4868,24 +5023,46 @@ function templateKey(value) {
         .replace(/[\s\u200B\uFEFF]/gu, '').replace(/^[^\p{L}\p{N}]+/u, '').replace(/[】\]]$/, '');
 }
 
-// Read only explicit owner fields. Keep the raw value for exact lookup, including
-// stylised letters, internal spaces, emoji joiners and literal @ in stored names.
-function templateIdentity(text) {
-    const names = new Set();
-    let card = false;
-    let prices = 0;
+// Share one normalized pass between owner detection, receipt protection
+// and order splitting. Drop the clipboard text at the end of this event.
+let lastTemplate;
+function scanTemplate(text) {
+    if (lastTemplate?.text === text) return lastTemplate;
+    const entries = [];
+    let gap = false;
     for (const line of text.split(/\r\n?|\n|\u2028|\u2029/)) {
         const colon = line.search(/[:：]/);
-        if (colon < 0) continue;
-        const key = templateKey(line.slice(0, colon));
-        const member = /^(?:尊贵的|感谢)?VIP会员(?:姓名|昵称)?$/i.test(key);
-        if (key === '总价' || key === '总额') prices++;
-        if (member || /^(?:VIP总充值|剩余金额|本次消费|本次充值)$/i.test(key)) card = true;
-        if (!member && key !== '客户' && !/^老板(?:姓名|昵称|名)?$/.test(key)) continue;
-        const name = line.slice(colon + 1).trim();
-        if (name) names.add(name);
+        if (colon < 0) {
+            if (!line.trim()) gap = true;
+            continue;
+        }
+        const label = line.slice(0, colon);
+        const key = ORDER_FIELDS.has(label) ? label : templateKey(label);
+        const field = ORDER_FIELDS.get(key);
+        entries.push({ key, field, value:line.slice(colon + 1).trim(), gap });
+        if (field) gap = false;
     }
-    return { name: names.values().next().value || '', card, conflict: names.size > 1 || prices > 1 };
+    if (!lastTemplate) queueMicrotask(() => { lastTemplate = null; });
+    return lastTemplate = { text, entries };
+}
+
+// Keep exact names including stylised letters, internal spaces and emoji.
+function templateIdentity(text) {
+    const scan = scanTemplate(text);
+    if (scan.identity) return scan.identity;
+    const names = new Set();
+    let card = false, prices = 0;
+    for (const {key, field, value} of scan.entries) {
+        if (field === '总价') prices++;
+        if (field === '老板') {
+            if (value) names.add(value);
+        } else if (!field) {
+            const member = /^(?:尊贵的|感谢)?VIP会员(?:姓名|昵称)?$/i.test(key);
+            if (member || /^(?:VIP总充值|剩余金额|本次消费|本次充值)$/i.test(key)) card = true;
+            if (member && value) names.add(value);
+        }
+    }
+    return scan.identity = { name:names.values().next().value || '', card, conflict:names.size > 1 || prices > 1 };
 }
 
 const ownerIndexes = new WeakMap();
@@ -4943,20 +5120,11 @@ function orderFields(raw) {
         fields = new Map();
         problem = '';
     }
-    const entries = [];
-    let gap = false;
-    for (const line of raw.split(/\r\n?|\n|\u2028|\u2029/)) {
-        if (!line.trim()) gap = true;
-        const colon = line.search(/[:：]/);
-        if (colon < 0) continue;
-        const key = ORDER_FIELDS.get(templateKey(line.slice(0, colon)));
-        if (!key) continue;
-        entries.push({ key, value: line.slice(colon + 1).trim(), gap });
-        gap = false;
-    }
-    const anchor = key => ['派单', '老板', '陪陪'].includes(key);
-    for (const [i, { key, value, gap }] of entries.entries()) {
-        const next = entries[i + 1]?.key;
+    const entries = scanTemplate(raw).entries.filter(e => e.field);
+    const anchor = key => key === '派单' || key === '老板' || key === '陪陪';
+    for (let i = 0; i < entries.length; i++) {
+        const {field:key, value, gap} = entries[i];
+        const next = entries[i + 1]?.field;
         const body = fields.has('总价') || fields.has('到手') || fields.has('类型') || fields.has('团抽');
         // An omitted first field must not cause the next order's owner to
         // be attached to the previous order. Ignore incidental blank lines.
@@ -5009,9 +5177,11 @@ function orderText(plain, html) {
     const rich = html.replace(/<br\s*\/?>|<\/(?:div|p|li|tr|section|article)>/gi, '\n')
         .replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<')
         .replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+    if (!plain.trim()) return rich;
+    if (rich.trim() === plain.trim()) return plain;
     const count = text => orderFields(text).filter(row => row.fields.has('陪陪') &&
         (row.fields.has('总价') || row.fields.has('到手'))).length;
-    return !plain.trim() || count(rich) > count(plain) ? rich : plain;
+    return count(rich) > count(plain) ? rich : plain;
 }
 
 function numericField(value) {
@@ -5044,10 +5214,17 @@ function readOrders(raw, manager) {
     });
 }
 
+// Every edit to a batch replaces affected order objects. Never retain
+// previous batch text after the corresponding orders have been discarded.
+const orderKeys = new WeakMap();
 function sameOrderKey(o) {
+    const cached = orderKeys.get(o);
+    if (cached !== undefined) return cached;
     const terms = o.originalTerms || o;
-    return JSON.stringify([o.bossName, o.paiDan, o.peiwanNames, o.projectType, o.duration,
+    const key = JSON.stringify([o.bossName, o.paiDan, o.peiwanNames, o.projectType, o.duration,
         o.amount, terms.payout, terms.team, o.dispatch, o.note]);
+    orderKeys.set(o, key);
+    return key;
 }
 
 function repeatedOrders(orders, previous = []) {
@@ -5220,7 +5397,8 @@ function payText(units) {
     const fraction = digits.slice(-6).replace(/0+$/, '');
     return digits.slice(0, -6) + (fraction ? '.' + fraction : '');
 }
-const payOrder = (a, b) => b.total - a.total || a.name.localeCompare(b.name, 'zh-Hans-CN');
+const payNames = new Intl.Collator('zh-Hans-CN');
+const payOrder = (a, b) => b.total - a.total || payNames.compare(a.name, b.name);
 
 function settlementFor(orders) {
     const people = new Map();
@@ -5238,7 +5416,7 @@ function settlementFor(orders) {
         const label = `${i + 1}. ${o.paiDan || '未知派单'} / ${o.bossName || '未知老板'} / ${o.projectType || '未填类型'}${o.duration ? ' / ' + o.duration : ''}`;
         const names = o.peiwanNames;
         const error = !names.length ? '缺少陪陪' : amount === null ? '到手缺失或无效'
-            : new Set(names).size !== names.length ? '同一单内陪陪重名' : '';
+            : names.length > 1 && new Set(names).size !== names.length ? '同一单内陪陪重名' : '';
         if (error) issues.push('第 ' + (i + 1) + ' 单' + error);
         const total = error ? null : amount * names.length;
         projects.push({ label, names, amount, total, note: o.note });
@@ -5303,68 +5481,94 @@ function smartSettlement(orders, people) {
         if (!sources.has(amount)) sources.set(amount, new Set());
         names.forEach(name => sources.get(amount).add(name));
     }
-    const totals = [...new Set(positive.map(p => p.total))].sort((a, b) => a - b);
+    const frequencies = new Map();
+    for (const p of positive) frequencies.set(p.total, (frequencies.get(p.total) || 0) + 1);
+    const totals = [...frequencies.keys()].sort((a, b) => a - b);
+    const support = new Uint8Array(totals.length);
+    for (let i = totals.length - 1; i >= 0; i--) {
+        support[i] = (support[i + 1] || 0) + frequencies.get(totals[i]);
+    }
     const values = new Set([...sources.keys(), ...totals]);
     totals.forEach((v, i) => { for (let j = 0; j < i; j++) values.add(v - totals[j]); });
     const ranked = [];
     for (const amount of values) {
-        const support = positive.filter(p => p.total >= amount).length;
-        if (support < 3) continue;
-        const score = support + positive.filter(p => p.total === amount).length * 3 + (sources.has(amount) ? 12 : 0);
+        // Look up how many people can participate without allocating a
+        // filtered copy for each value or changing the order of participants.
+        let low = 0, high = totals.length;
+        while (low < high) {
+            const mid = (low + high) >>> 1;
+            if (totals[mid] < amount) low = mid + 1;
+            else high = mid;
+        }
+        if (!support[low] || support[low] < 3) continue;
+        const score = support[low] + (frequencies.get(amount) || 0) * 3 + (sources.has(amount) ? 12 : 0);
         ranked.push({ amount, score });
     }
     ranked.sort((a, b) => b.score - a.score || a.amount - b.amount);
     const shortlist = ranked.filter((v, i) => i < 20 || sources.has(v.amount));
     const candidates = shortlist.slice(0, 24).map(v => v.amount).sort((a, b) => a - b);
     const limit = Math.min(4, Math.floor((baseline - 1) / 3), candidates.length);
-    let best = { amounts: [], masks: positive.map(() => 0), labor: baseline, solos: baseline, touches: 0 };
-    function consider(amounts) {
-        const count = amounts.length;
-        const sums = [0], bits = [0];
-        for (let mask = 1; mask < 1 << count; mask++) {
-            const bit = mask & -mask;
-            sums.push(sums[mask ^ bit] + amounts[Math.log2(bit)]);
-            bits.push(bits[mask ^ bit] + 1);
-        }
-        const usage = Array(count).fill(0);
-        const masks = [];
+    let best = { amounts: [], masks: new Uint8Array(baseline), labor: baseline, solos: baseline, touches: 0 };
+    // At most four groups. Reuse the 16 subset slots and precompute which
+    // people appeared in each source group. Keep candidate and mask order.
+    const related = candidates.map(amount => {
+        const names = sources.get(amount);
+        return Uint8Array.from(positive, p => names?.has(p.name) ? 1 : 0);
+    });
+    const bits = new Uint8Array(16), sums = new Float64Array(16);
+    for (let i = 1; i < 16; i++) bits[i] = bits[i >> 1] + (i & 1);
+    const masks = new Uint8Array(baseline), usage = new Uint8Array(4);
+    const amounts = [], members = [];
+    function consider(count, possibleExact) {
+        // Each non-exact payout costs at least one individual transfer.
+        // Duplicate subset sums overestimate coverage, so this bound can
+        // only discard strictly worse plans. Ties must still be evaluated.
+        if (3 * count + baseline - possibleExact > best.labor) return;
+        usage.fill(0);
         let solos = 0, touches = 0;
-        for (const p of positive) {
+        const size = 1 << count;
+        for (let j = 0; j < baseline; j++) {
+            const due = positive[j].total;
             let affinity = 0;
-            for (let i = 0; i < count; i++) if (sources.get(amounts[i])?.has(p.name)) affinity |= 1 << i;
+            for (let i = 0; i < count; i++) affinity |= members[i][j] << i;
             let chosen = 0, score = 0;
-            for (let mask = 1; mask < sums.length; mask++) {
-                if (sums[mask] > p.total) continue;
-                // Exact payout, then source affinity, then number of groups,
-                // then largest remainder. Keep the first mask on ties.
-                const rank = (sums[mask] === p.total ? 100 : 0) + bits[mask & affinity] * 10 + bits[mask];
+            for (let mask = 1; mask < size; mask++) {
+                if (sums[mask] > due) continue;
+                const rank = (sums[mask] === due ? 100 : 0) + bits[mask & affinity] * 10 + bits[mask];
                 if (rank > score || (rank === score && sums[mask] < sums[chosen])) {
                     chosen = mask;
                     score = rank;
                 }
             }
-            if (p.total !== sums[chosen]) solos++;
+            if (due !== sums[chosen]) solos++;
             if (count * 3 + solos > best.labor) return;
-            masks.push(chosen);
+            masks[j] = chosen;
             touches += bits[chosen];
             for (let i = 0; i < count; i++) if (chosen & (1 << i)) usage[i]++;
         }
-        if (usage.some(n => n < 3)) return;
+        for (let i = 0; i < count; i++) if (usage[i] < 3) return;
         const labor = count * 3 + solos;
         if (labor < best.labor || (labor === best.labor && (solos < best.solos ||
             (solos === best.solos && touches > best.touches)))) {
-            best = { amounts: [...amounts], masks, labor, solos, touches };
+            best = { amounts: amounts.slice(0,count), masks:masks.slice(), labor, solos, touches };
         }
     }
-    function combine(start, need, amounts) {
-        if (!need) return consider(amounts);
-        for (let i = start; i <= candidates.length - need; i++) {
-            amounts.push(candidates[i]);
-            combine(i + 1, need - 1, amounts);
-            amounts.pop();
+    function combine(start, depth, count, covered) {
+        const offset = 1 << depth;
+        for (let i = start; i <= candidates.length - (count - depth); i++) {
+            amounts[depth] = candidates[i];
+            members[depth] = related[i];
+            let next = covered;
+            for (let mask = 0; mask < offset; mask++) {
+                const sum = sums[mask] + candidates[i];
+                sums[offset + mask] = sum;
+                next += frequencies.get(sum) || 0;
+            }
+            if (depth + 1 === count) consider(count, next);
+            else combine(i + 1, depth + 1, count, next);
         }
     }
-    for (let k = 1; k <= limit && k * 3 <= best.labor; k++) combine(0, k, []);
+    for (let k = 1; k <= limit && k * 3 <= best.labor; k++) combine(0, 0, k, 0);
     const groups = best.amounts.map((amount, i) => ({
         amount, names: positive.filter((p, j) => best.masks[j] & (1 << i)).map(p => p.name)
     }));
@@ -5484,6 +5688,12 @@ class OrderPanel {
 
     render() {
         const batch = this.work.ledger.current;
+        if (this.head === this.manager.head && this.batch === batch &&
+            this.single === this.work.singleOrders && this.singlePaid === this.work.singlePaid) {
+            return this.manual();
+        }
+        this.single = this.work.singleOrders;
+        this.singlePaid = this.work.singlePaid;
         this.batch = batch;
         this.head = this.manager.head;
         const currentOrders = this.orders;
@@ -5610,6 +5820,7 @@ class Workbench {
         this.manager = app.manager;
         this.ledger = new BatchLedger(this.manager);
         this.reports = new WeakMap();
+        this.groupTerms = new WeakMap();
         this.mode = 'common';
         this.home = new OrderPanel(this);
         this.reset();
@@ -5660,6 +5871,7 @@ class Workbench {
         on('group-search', 'input', () => this.filterGroups());
         on('work-modal', 'dismiss', () => {
             this.paySource = this.data = this.report = this.previewOrders = this.groups = null;
+            this.groupMarkup = this.drawnGroups = null;
             $('debit-groups').replaceChildren();
             $('pay-results').replaceChildren();
         });
@@ -5738,7 +5950,8 @@ class Workbench {
         if (!preview) checkBatch(this.ledger.current, this.manager);
         this.data = null;
         $('work-tabs').hidden = $('end-batch').hidden = !!preview;
-        $('work-title').innerHTML = icon('wallet') + (preview ? '订单整理计算器' : '分单结账');
+        const title = preview ? '订单整理计算器' : '分单结账';
+        if ($('work-title').textContent !== title) $('work-title').innerHTML = icon('wallet') + title;
         this.switchView(preview ? 'pay' : view);
         openDialog('work-modal');
     }
@@ -5750,15 +5963,24 @@ class Workbench {
         $('pay-panel').hidden = $('pay-actions').hidden = !pay;
         if (pay) this.renderPay();
         else this.drawGroups();
-        $('work-body').scrollTop = 0;
+        // openDialog resets scroll after showing the modal. Writing scrollTop
+        // while it is still hidden forces a second synchronous layout.
+        if ($('work-modal').open) $('work-body').scrollTop = 0;
     }
 
     drawGroups() {
         const batch = this.ledger.current;
-        this.groups = batch === this.home.batch && this.home.head === this.manager.head && this.home.groups.size
-            ? [...this.home.groups.values()] : batchGroups(batch, this.manager);
-        const pending = this.groups.filter(g => !g.receipt);
+        const source = batch === this.home.batch && this.home.head === this.manager.head && this.home.groups.size
+            ? this.home.groups : null;
         const image = this.app.sharing.format === 'image';
+        const action = image && !supportsPngCopy() ? '扣款并预览' : '复制并扣款';
+        if (source && this.drawnGroups === source && this.drawnImage === image && this.drawnAction === action) {
+            return this.filterGroups();
+        }
+        this.groups = source ? [...source.values()] : batchGroups(batch, this.manager);
+        const pending = this.groups.filter(g => !g.receipt);
+        this.pendingCount = pending.length;
+        this.blocked = pending.some(g => g.problem);
         for (const button of $('batch-format').children) {
             button.setAttribute('aria-pressed', button.dataset.format === this.app.sharing.format);
         }
@@ -5769,13 +5991,12 @@ class Workbench {
         $('debit-progress').textContent = pending.length ? '待处理 ' + pending.length + ' 组' : '本批已扣完';
         const groups = $('debit-groups');
         const expanded = new Set([...groups.querySelectorAll('details[open]')].map(el => el.dataset.key));
-        groups.innerHTML = this.groups.map((g, i) => {
+        const markup = this.groups.map((g, i) => {
             const paid = Boolean(g.receipt);
             const account = g.account;
             const info = paid ? '已扣款 · 模板余额 ' + g.receipt.balance :
                 account ? '余额 ¥' + this.manager.formatMoney(account.remaining) +
                 (g.problem ? '' : ' → ¥' + this.manager.formatMoney(account.remaining - g.amount)) : '待匹配老板';
-            const action = image && !supportsPngCopy() ? '扣款并预览' : '复制并扣款';
             const extras = [g.extras.note, g.extras.coin].filter(Boolean).map(escapeHTML).join(' · ');
             return `<article class="debit-card ${paid ? 'is-paid' : ''}" data-group="${i}">
                 <div class="group-heading">
@@ -5800,7 +6021,19 @@ class Workbench {
                     <button class="primary" data-action="debit" ${g.problem ? 'disabled' : ''} aria-label="${escapeHTML(g.name)} ${action}">${action}</button>` : ''}
                 </div>
             </article>`;
-        }).join('');
+        });
+        // The comparison includes the row index, order indices and owner key.
+        const previous = this.groupMarkup;
+        if (!previous || markup.length !== previous.length) groups.innerHTML = markup.join('');
+        else {
+            for (let i = 0; i < markup.length; i++) {
+                if (markup[i] !== previous[i]) groups.children[i].outerHTML = markup[i];
+            }
+        }
+        this.drawnGroups = source;
+        this.drawnImage = image;
+        this.drawnAction = action;
+        this.groupMarkup = markup;
         $('group-search').hidden = this.groups.length <= 4;
         if ($('group-search').hidden) $('group-search').value = '';
         this.filterGroups();
@@ -5811,18 +6044,22 @@ class Workbench {
         const cards = $('debit-groups').children;
         let visible = 0;
         this.groups.forEach((g, i) => {
-            const match = text => normalizeOwner(text).toLowerCase().includes(term);
-            const show = !term || match(g.name) || g.orders.some(o => match(o.bossName) || o.peiwanNames.some(match));
-            cards[i].hidden = !show;
+            let values = this.groupTerms.get(g);
+            if (term && !values) {
+                values = [g.name, ...g.orders.flatMap(o => [o.bossName, ...o.peiwanNames])]
+                    .map(value => normalizeOwner(value).toLowerCase());
+                this.groupTerms.set(g, values);
+            }
+            const show = !term || values.some(value => value.includes(term));
+            if (cards[i].hidden === show) cards[i].hidden = !show;
             if (show) visible++;
         });
         $('group-empty').hidden = visible !== 0;
         const all = $('debit-all');
-        const pending = this.groups.filter(g => !g.receipt);
-        const blocked = pending.some(g => g.problem);
-        all.disabled = !term && blocked;
-        all.textContent = term ? '清除搜索 · 查看全部' : !pending.length ? '查看陪陪结账'
-            : blocked ? '请先核对待扣项' : '全部扣款 · ' + pending.length + ' 位';
+        all.disabled = !term && this.blocked;
+        const label = term ? '清除搜索 · 查看全部' : !this.pendingCount ? '查看陪陪结账'
+            : this.blocked ? '请先核对待扣项' : '全部扣款 · ' + this.pendingCount + ' 位';
+        if (all.textContent !== label) all.textContent = label;
     }
 
     async handleGroup(e) {
@@ -6009,11 +6246,15 @@ class Workbench {
             this.paySource === orders && this.data ? this.data : settlementFor(orders);
         this.paySource = orders;
         if (!data.issues.length) data.smart ||= smartSettlement(orders, data.people);
-        $('smart-status').textContent = data.smart && orders.length ? '智能方案 · ' + data.smart.labor + ' 劳动力' : '';
+        showValue('smart-status', data.smart && orders.length ? '智能方案 · ' + data.smart.labor + ' 劳动力' : '');
         let reports = this.reports.get(data);
         if (!reports) this.reports.set(data, reports = new Map());
         if (!reports.has(this.mode)) reports.set(this.mode, settlementReport(orders, data, this.mode));
-        const report = this.report = reports.get(this.mode);
+        const report = reports.get(this.mode);
+        const preview = !!this.previewOrders;
+        if (report === this.report && preview === this.reportPreview) return;
+        this.report = report;
+        this.reportPreview = preview;
         const blocked = data.issues.length > 0;
         for (const button of $('pay-modes').children) button.setAttribute('aria-pressed', button.dataset.mode === this.mode);
         $('pay-totals').innerHTML = workMetrics([['订单', orders.length], ['陪陪', blocked ? '待核对' : data.people.length],
@@ -6086,7 +6327,7 @@ class Orders {
                 const parsed = identity.card ? [] : readOrders(text, this.manager);
                 if (!identity.name && !identity.card && !parsed.some(o => o.isValid || o.payout !== null || o.team !== null)) return;
                 e.preventDefault();
-                if (id === 'operation-project') return this.receiveProject(text, parsed);
+                if (id === 'operation-project') return this.receiveProject(text, parsed, identity);
                 this.open(text, false);
             });
         }
@@ -6103,10 +6344,11 @@ class Orders {
             if (e.isComposing) return;
             const text = e.data?.includes('\n') ? e.data : e.target.value;
             if (!text.includes('\n')) return;
-            const orders = readOrders(text, this.manager);
-            if (orders.some(o => o.isValid || o.payout !== null || o.team !== null) || this.identify(text).card) {
+            const identity = this.identify(text);
+            const orders = identity.card ? [] : readOrders(text, this.manager);
+            if (identity.card || orders.some(o => o.isValid || o.payout !== null || o.team !== null)) {
                 e.target.value = prior || '';
-                return this.receiveProject(text, orders);
+                return this.receiveProject(text, orders, identity);
             }
             e.target.value = e.target.value.replace(/[\r\n]/g, '');
         });
@@ -6179,13 +6421,13 @@ class Orders {
         return this.receiveProject(text);
     }
 
-    receiveProject(text, parsed) {
+    receiveProject(text, parsed, identity) {
         this.pasteVersion++;
         if (this.savingPaste) {
             this.pasteQueue.push(text);
             return;
         }
-        if (this.identify(text).card) return this.open(text, false);
+        if ((identity || this.identify(text)).card) return this.open(text, false);
         parsed ||= readOrders(text, this.manager);
         // Keep the field ready for the next paste. Manual inputs and
         // incomplete templates go through review before any change.
@@ -6337,8 +6579,7 @@ class Orders {
         }
         const selected = owner && owner === this.manager.currentBoss;
         if (valid) {
-            order.bossName = identity.name;
-            output.innerHTML = this.renderExtractResult(order, owner);
+            output.innerHTML = this.renderExtractResult({ ...order, bossName:identity.name }, owner);
             if (!owner && this.manager.currentBoss) button.textContent = '应用给 ' + this.manager.currentBoss;
         } else if (identity.name || identity.card) {
             if (quick && selected && identity.card) return this.apply();
@@ -6477,11 +6718,11 @@ class Orders {
 
     warn() {
         const warning = $('amount-warning');
-        const total = this.manager.getCurrentProjectsTotal();
+        const total = this.manager.projectPreview().total;
         const target = this.manager.currentBoss || '未选择老板';
         const wrong = this.wrongAccount();
-        $('debit-target').textContent = wrong ? '当前老板与原订单不符，已暂停扣款' :
-            this.manager.currentProjects.length ? '扣款对象 · ' + target : '';
+        showValue('debit-target', wrong ? '当前老板与原订单不符，已暂停扣款' :
+            this.manager.currentProjects.length ? '扣款对象 · ' + target : '');
         $('copy-and-consume-btn').disabled = wrong;
         this.app.work?.home.manual();
         warning.hidden = !this.manager.currentProjects.length || total === this.manager.parseMoney($('operation-amount').value);
@@ -6490,7 +6731,9 @@ class Orders {
 
     projectText() {
         if (this.manager.currentProjects.length) {
-            $('operation-project').value = this.manager.generateMultiProjectText(this.manager.currentProjects).replace(/\n/g, ' ');
+            const field = $('operation-project');
+            const line = this.manager.projectPreview().line;
+            if (field.value !== line) field.value = line;
         }
     }
 
@@ -6503,7 +6746,7 @@ class Orders {
     render(syncAmount = false, keepReceipt = false) {
         const projects = this.manager.currentProjects;
         this.app.work?.singles(projects.map(p => this.sourceOrders.get(p)).filter(Boolean));
-        const total = this.manager.getCurrentProjectsTotal();
+        const total = this.manager.projectPreview().total;
         if (syncAmount) $('operation-amount').value = total || '';
         this.warn();
         this.projectText();
@@ -6688,7 +6931,7 @@ class Backup {
             this.setImportValidateState('idle', '等待数据');
             return;
         }
-        const result = this.manager.validateImportPayload(raw);
+        const result = this.manager.validateImportPayload(raw, true);
         if (result.ok) {
             this.setImportValidateState('ok', `可导入 ${result.bossCount} 位老板 / ${result.recordCount} 条记录`);
         } else {
@@ -6708,6 +6951,7 @@ class Backup {
     }
 
     resetImportFileState() {
+        this.manager.discardImport();
         this.importText = null;
         $('import-data').readOnly = false;
         const input = $('import-file-input');
@@ -6739,6 +6983,7 @@ class Backup {
 
     async handleImportFileSelection(file) {
         const version = ++this.version;
+        this.manager.discardImport();
         const fileName = $('import-file-name');
         if (!file) {
             this.resetImportFileState();

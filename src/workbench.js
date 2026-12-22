@@ -17,6 +17,7 @@ class Workbench {
         this.manager = app.manager;
         this.ledger = new BatchLedger(this.manager);
         this.reports = new WeakMap();
+        this.groupTerms = new WeakMap();
         this.mode = 'common';
         this.home = new OrderPanel(this);
         this.reset();
@@ -67,6 +68,7 @@ class Workbench {
         on('group-search', 'input', () => this.filterGroups());
         on('work-modal', 'dismiss', () => {
             this.paySource = this.data = this.report = this.previewOrders = this.groups = null;
+            this.groupMarkup = this.drawnGroups = null;
             $('debit-groups').replaceChildren();
             $('pay-results').replaceChildren();
         });
@@ -145,7 +147,8 @@ class Workbench {
         if (!preview) checkBatch(this.ledger.current, this.manager);
         this.data = null;
         $('work-tabs').hidden = $('end-batch').hidden = !!preview;
-        $('work-title').innerHTML = icon('wallet') + (preview ? '订单整理计算器' : '分单结账');
+        const title = preview ? '订单整理计算器' : '分单结账';
+        if ($('work-title').textContent !== title) $('work-title').innerHTML = icon('wallet') + title;
         this.switchView(preview ? 'pay' : view);
         openDialog('work-modal');
     }
@@ -157,15 +160,24 @@ class Workbench {
         $('pay-panel').hidden = $('pay-actions').hidden = !pay;
         if (pay) this.renderPay();
         else this.drawGroups();
-        $('work-body').scrollTop = 0;
+        // openDialog resets scroll after showing the modal. Writing scrollTop
+        // while it is still hidden forces a second synchronous layout.
+        if ($('work-modal').open) $('work-body').scrollTop = 0;
     }
 
     drawGroups() {
         const batch = this.ledger.current;
-        this.groups = batch === this.home.batch && this.home.head === this.manager.head && this.home.groups.size
-            ? [...this.home.groups.values()] : batchGroups(batch, this.manager);
-        const pending = this.groups.filter(g => !g.receipt);
+        const source = batch === this.home.batch && this.home.head === this.manager.head && this.home.groups.size
+            ? this.home.groups : null;
         const image = this.app.sharing.format === 'image';
+        const action = image && !supportsPngCopy() ? '扣款并预览' : '复制并扣款';
+        if (source && this.drawnGroups === source && this.drawnImage === image && this.drawnAction === action) {
+            return this.filterGroups();
+        }
+        this.groups = source ? [...source.values()] : batchGroups(batch, this.manager);
+        const pending = this.groups.filter(g => !g.receipt);
+        this.pendingCount = pending.length;
+        this.blocked = pending.some(g => g.problem);
         for (const button of $('batch-format').children) {
             button.setAttribute('aria-pressed', button.dataset.format === this.app.sharing.format);
         }
@@ -176,13 +188,12 @@ class Workbench {
         $('debit-progress').textContent = pending.length ? '待处理 ' + pending.length + ' 组' : '本批已扣完';
         const groups = $('debit-groups');
         const expanded = new Set([...groups.querySelectorAll('details[open]')].map(el => el.dataset.key));
-        groups.innerHTML = this.groups.map((g, i) => {
+        const markup = this.groups.map((g, i) => {
             const paid = Boolean(g.receipt);
             const account = g.account;
             const info = paid ? '已扣款 · 模板余额 ' + g.receipt.balance :
                 account ? '余额 ¥' + this.manager.formatMoney(account.remaining) +
                 (g.problem ? '' : ' → ¥' + this.manager.formatMoney(account.remaining - g.amount)) : '待匹配老板';
-            const action = image && !supportsPngCopy() ? '扣款并预览' : '复制并扣款';
             const extras = [g.extras.note, g.extras.coin].filter(Boolean).map(escapeHTML).join(' · ');
             return `<article class="debit-card ${paid ? 'is-paid' : ''}" data-group="${i}">
                 <div class="group-heading">
@@ -207,7 +218,19 @@ class Workbench {
                     <button class="primary" data-action="debit" ${g.problem ? 'disabled' : ''} aria-label="${escapeHTML(g.name)} ${action}">${action}</button>` : ''}
                 </div>
             </article>`;
-        }).join('');
+        });
+        // The comparison includes the row index, order indices and owner key.
+        const previous = this.groupMarkup;
+        if (!previous || markup.length !== previous.length) groups.innerHTML = markup.join('');
+        else {
+            for (let i = 0; i < markup.length; i++) {
+                if (markup[i] !== previous[i]) groups.children[i].outerHTML = markup[i];
+            }
+        }
+        this.drawnGroups = source;
+        this.drawnImage = image;
+        this.drawnAction = action;
+        this.groupMarkup = markup;
         $('group-search').hidden = this.groups.length <= 4;
         if ($('group-search').hidden) $('group-search').value = '';
         this.filterGroups();
@@ -218,18 +241,22 @@ class Workbench {
         const cards = $('debit-groups').children;
         let visible = 0;
         this.groups.forEach((g, i) => {
-            const match = text => normalizeOwner(text).toLowerCase().includes(term);
-            const show = !term || match(g.name) || g.orders.some(o => match(o.bossName) || o.peiwanNames.some(match));
-            cards[i].hidden = !show;
+            let values = this.groupTerms.get(g);
+            if (term && !values) {
+                values = [g.name, ...g.orders.flatMap(o => [o.bossName, ...o.peiwanNames])]
+                    .map(value => normalizeOwner(value).toLowerCase());
+                this.groupTerms.set(g, values);
+            }
+            const show = !term || values.some(value => value.includes(term));
+            if (cards[i].hidden === show) cards[i].hidden = !show;
             if (show) visible++;
         });
         $('group-empty').hidden = visible !== 0;
         const all = $('debit-all');
-        const pending = this.groups.filter(g => !g.receipt);
-        const blocked = pending.some(g => g.problem);
-        all.disabled = !term && blocked;
-        all.textContent = term ? '清除搜索 · 查看全部' : !pending.length ? '查看陪陪结账'
-            : blocked ? '请先核对待扣项' : '全部扣款 · ' + pending.length + ' 位';
+        all.disabled = !term && this.blocked;
+        const label = term ? '清除搜索 · 查看全部' : !this.pendingCount ? '查看陪陪结账'
+            : this.blocked ? '请先核对待扣项' : '全部扣款 · ' + this.pendingCount + ' 位';
+        if (all.textContent !== label) all.textContent = label;
     }
 
     async handleGroup(e) {
@@ -416,11 +443,15 @@ class Workbench {
             this.paySource === orders && this.data ? this.data : settlementFor(orders);
         this.paySource = orders;
         if (!data.issues.length) data.smart ||= smartSettlement(orders, data.people);
-        $('smart-status').textContent = data.smart && orders.length ? '智能方案 · ' + data.smart.labor + ' 劳动力' : '';
+        showValue('smart-status', data.smart && orders.length ? '智能方案 · ' + data.smart.labor + ' 劳动力' : '');
         let reports = this.reports.get(data);
         if (!reports) this.reports.set(data, reports = new Map());
         if (!reports.has(this.mode)) reports.set(this.mode, settlementReport(orders, data, this.mode));
-        const report = this.report = reports.get(this.mode);
+        const report = reports.get(this.mode);
+        const preview = !!this.previewOrders;
+        if (report === this.report && preview === this.reportPreview) return;
+        this.report = report;
+        this.reportPreview = preview;
         const blocked = data.issues.length > 0;
         for (const button of $('pay-modes').children) button.setAttribute('aria-pressed', button.dataset.mode === this.mode);
         $('pay-totals').innerHTML = workMetrics([['订单', orders.length], ['陪陪', blocked ? '待核对' : data.people.length],

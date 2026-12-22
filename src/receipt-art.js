@@ -35,14 +35,19 @@ function blankArtwork(theme) {
         fields: Object.fromEntries(Object.entries(PRINT_LAYERS).map(([id, spec]) => [id, { ...spec.defaults }])) };
 }
 
-const photoCache = new WeakMap();
+// Keep only the current decoded image. Other designs and undo steps retain
+// the original immutable JPEG Blob, without pinning every full-size bitmap.
+let photoCache = new WeakMap();
 function photoFor(blob) {
     if (!photoCache.has(blob)) {
         const url = URL.createObjectURL(blob);
         const image = new Image();
         image.src = url;
         const ready = image.decode().then(() => image).finally(() => URL.revokeObjectURL(url));
-        photoCache.set(blob, ready);
+        photoCache = new WeakMap([[blob, ready]]);
+        ready.catch(() => {
+            if (photoCache.get(blob) === ready) photoCache.delete(blob);
+        });
     }
     return photoCache.get(blob);
 }
@@ -77,7 +82,7 @@ async function importPhoto(file) {
     }
 }
 
-function planArtwork(ctx, data, art, moving = '') {
+function planArtwork(ctx, data, art, moving = '', measurements) {
     const { font, wrap } = posterTools(ctx);
     const theme = cardThemes[art.theme];
     const boxes = [];
@@ -88,9 +93,18 @@ function planArtwork(ctx, data, art, moving = '') {
         const text = f.caption === undefined ? data[key] : fillTicket(f.caption, data);
         const value = (text || '').replace(/^\n/, '') || '—';
         const weight = f.bold ? 700 : 500;
-        const lines = wrap(value, f.width, f.size, weight);
+        // Only editor frames share measurements. Exports always measure
+        // on their own canvas. Recompute collisions even on a cache hit.
+        let metric = measurements?.get(key);
+        if (!metric || metric.ctx !== ctx || metric.value !== value || metric.limit !== f.width ||
+            metric.size !== f.size || metric.weight !== weight) {
+            const lines = wrap(value, f.width, f.size, weight);
+            const width = Math.max(1, ...lines.map(line => ctx.measureText(line).width));
+            metric = {ctx, value, limit:f.width, size:f.size, weight, lines, width};
+            measurements?.set(key, metric);
+        }
+        const {lines, width} = metric;
         const leading = Math.ceil(f.size * 1.36);
-        const width = Math.max(1, ...lines.map(line => ctx.measureText(line).width));
         if (width > PRINT_WIDTH - 32) throw new RangeError('图片内容过宽');
         const offset = width * ({left:0, center:.5, right:1})[f.align];
         const left = bound(f.x - offset, 16, PRINT_WIDTH - 16 - width);

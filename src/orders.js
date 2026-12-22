@@ -35,7 +35,7 @@ class Orders {
                 const parsed = identity.card ? [] : readOrders(text, this.manager);
                 if (!identity.name && !identity.card && !parsed.some(o => o.isValid || o.payout !== null || o.team !== null)) return;
                 e.preventDefault();
-                if (id === 'operation-project') return this.receiveProject(text, parsed);
+                if (id === 'operation-project') return this.receiveProject(text, parsed, identity);
                 this.open(text, false);
             });
         }
@@ -52,10 +52,11 @@ class Orders {
             if (e.isComposing) return;
             const text = e.data?.includes('\n') ? e.data : e.target.value;
             if (!text.includes('\n')) return;
-            const orders = readOrders(text, this.manager);
-            if (orders.some(o => o.isValid || o.payout !== null || o.team !== null) || this.identify(text).card) {
+            const identity = this.identify(text);
+            const orders = identity.card ? [] : readOrders(text, this.manager);
+            if (identity.card || orders.some(o => o.isValid || o.payout !== null || o.team !== null)) {
                 e.target.value = prior || '';
-                return this.receiveProject(text, orders);
+                return this.receiveProject(text, orders, identity);
             }
             e.target.value = e.target.value.replace(/[\r\n]/g, '');
         });
@@ -128,13 +129,13 @@ class Orders {
         return this.receiveProject(text);
     }
 
-    receiveProject(text, parsed) {
+    receiveProject(text, parsed, identity) {
         this.pasteVersion++;
         if (this.savingPaste) {
             this.pasteQueue.push(text);
             return;
         }
-        if (this.identify(text).card) return this.open(text, false);
+        if ((identity || this.identify(text)).card) return this.open(text, false);
         parsed ||= readOrders(text, this.manager);
         // Keep the field ready for the next paste. Manual inputs and
         // incomplete templates go through review before any change.
@@ -286,8 +287,7 @@ class Orders {
         }
         const selected = owner && owner === this.manager.currentBoss;
         if (valid) {
-            order.bossName = identity.name;
-            output.innerHTML = this.renderExtractResult(order, owner);
+            output.innerHTML = this.renderExtractResult({ ...order, bossName:identity.name }, owner);
             if (!owner && this.manager.currentBoss) button.textContent = '应用给 ' + this.manager.currentBoss;
         } else if (identity.name || identity.card) {
             if (quick && selected && identity.card) return this.apply();
@@ -426,11 +426,11 @@ class Orders {
 
     warn() {
         const warning = $('amount-warning');
-        const total = this.manager.getCurrentProjectsTotal();
+        const total = this.manager.projectPreview().total;
         const target = this.manager.currentBoss || '未选择老板';
         const wrong = this.wrongAccount();
-        $('debit-target').textContent = wrong ? '当前老板与原订单不符，已暂停扣款' :
-            this.manager.currentProjects.length ? '扣款对象 · ' + target : '';
+        showValue('debit-target', wrong ? '当前老板与原订单不符，已暂停扣款' :
+            this.manager.currentProjects.length ? '扣款对象 · ' + target : '');
         $('copy-and-consume-btn').disabled = wrong;
         this.app.work?.home.manual();
         warning.hidden = !this.manager.currentProjects.length || total === this.manager.parseMoney($('operation-amount').value);
@@ -439,7 +439,9 @@ class Orders {
 
     projectText() {
         if (this.manager.currentProjects.length) {
-            $('operation-project').value = this.manager.generateMultiProjectText(this.manager.currentProjects).replace(/\n/g, ' ');
+            const field = $('operation-project');
+            const line = this.manager.projectPreview().line;
+            if (field.value !== line) field.value = line;
         }
     }
 
@@ -452,7 +454,7 @@ class Orders {
     render(syncAmount = false, keepReceipt = false) {
         const projects = this.manager.currentProjects;
         this.app.work?.singles(projects.map(p => this.sourceOrders.get(p)).filter(Boolean));
-        const total = this.manager.getCurrentProjectsTotal();
+        const total = this.manager.projectPreview().total;
         if (syncAmount) $('operation-amount').value = total || '';
         this.warn();
         this.projectText();

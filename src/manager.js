@@ -5,6 +5,7 @@ class BossManager extends CardData {
         this.currentSeparatorIndex = 0;
         this.initials = new WeakMap();
         this.searchFields = new WeakMap();
+        this.searches = new Map();
         this.letterCache = new Map();
         this.collator = new Intl.Collator('zh-CN-u-co-pinyin');
     }
@@ -37,12 +38,24 @@ class BossManager extends CardData {
         if (this.nameVersion !== this.directoryVersion) {
             this.names = Object.keys(this.bosses);
             this.nameVersion = this.directoryVersion;
-            this.lastSearch = null;
+        }
+        if (this.queryVersion !== this.searchVersion) {
+            this.queryVersion = this.searchVersion;
+            this.searches.clear();
+            this.searchSize = 0;
         }
         if (!keyword.trim()) return this.names.slice();
         const query = keyword.toLowerCase();
-        const last = this.lastSearch;
-        const source = last?.version === this.searchVersion && query.startsWith(last.query) ? last.matches : this.names;
+        const hit = this.searches.get(query);
+        if (hit) {
+            this.searches.delete(query);
+            this.searches.set(query, hit);
+            return hit.slice();
+        }
+        let source = this.names;
+        for (const [prefix, names] of this.searches) {
+            if (names.length < source.length && query.startsWith(prefix)) source = names;
+        }
         const pinyin = /^[a-z0-9]+$/.test(query);
         const matches = source.filter(name => {
             const boss = this.bosses[name];
@@ -54,7 +67,17 @@ class BossManager extends CardData {
             return fields[0].includes(query) || fields[1].includes(query) || fields[2].includes(query)
                 || (pinyin && this.initialsFor(boss).includes(query));
         });
-        this.lastSearch = {query,matches,version:this.searchVersion};
+        // Budget retained references as well as queries. Evict the least
+        // recently used results first. Never truncate the actual results.
+        if (query.length <= 120 && matches.length <= 8192) {
+            while (this.searches.size >= 32 || this.searchSize + matches.length > 32768) {
+                const oldest = this.searches.keys().next().value;
+                this.searchSize -= this.searches.get(oldest).length;
+                this.searches.delete(oldest);
+            }
+            this.searches.set(query, matches);
+            this.searchSize += matches.length;
+        }
         return matches.slice();
     }
 
@@ -411,6 +434,7 @@ class BossManager extends CardData {
     addProjectToCurrent(projectData) {
         const amount = this.parseMoney(projectData?.amount);
         if (amount === null) return this.currentProjects;
+        this.pendingPreview = null;
         this.currentProjects.push({
             ...projectData,
             peiwanNames: Array.isArray(projectData.peiwanNames) ? projectData.peiwanNames.map(name => this.normalizeText(name, 80)).filter(Boolean) : [],
@@ -425,15 +449,28 @@ class BossManager extends CardData {
 
     removeProjectFromCurrent(index) {
         if (index >= 0 && index < this.currentProjects.length) {
+            this.pendingPreview = null;
             this.currentProjects.splice(index, 1);
         }
         return this.currentProjects;
     }
 
     clearCurrentProjects() {
+        this.pendingPreview = null;
         this.currentProjects = [];
         this.resetSeparatorIndex();
         return this.currentProjects;
+    }
+
+    // Read-only input preview. The actual debit always sums the current
+    // projects again, independent of this display cache.
+    projectPreview() {
+        const settings = this.config.separatorSettings;
+        if (this.pendingPreview?.settings !== settings) {
+            const text = this.previewProjects(this.currentProjects);
+            this.pendingPreview = { settings, text, line:text.replace(/\n/g,' '), total:this.getCurrentProjectsTotal() };
+        }
+        return this.pendingPreview;
     }
 
     getCurrentProjectsTotal() {

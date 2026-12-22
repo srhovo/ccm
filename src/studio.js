@@ -7,6 +7,7 @@ class ReceiptStudio {
         this.store = new DesignStore();
         this.state = designState();
         this.canvas = $('print-canvas');
+        this.measurements = new Map();
         this.history = [];
         this.layer = 'clubName';
         this.sharing.onReceipt = () => {
@@ -51,9 +52,8 @@ class ReceiptStudio {
             },
             'choose-photo': () => $('print-photo').click(),
             'clear-photo': () => {
-                this.change(a => { a.photo = null; a.paper = 100; });
                 this.image = null;
-                this.sync();
+                this.change(a => { a.photo = null; a.paper = 100; });
             },
             'print-bold': () => this.change((a,f) => { f.bold = !f.bold; }),
             'print-align': e => {
@@ -131,7 +131,7 @@ class ReceiptStudio {
         this.sharing.labelOwner(this.app.manager.currentBoss);
     }
 
-    showSource() {
+    showSource(redraw = true) {
         if (!this.draft) return;
         const receipt = this.sharing.receipt;
         this.real = this.real && !!receipt;
@@ -142,7 +142,7 @@ class ReceiptStudio {
         $('try-receipt').setAttribute('aria-pressed', this.real);
         for (const tag of document.querySelectorAll('#studio .sample-tag')) tag.textContent = this.real ? '本次小票' : '示例数据';
         this.proof();
-        this.draw();
+        if (redraw) this.draw();
     }
 
     error(message = '') {
@@ -181,7 +181,7 @@ class ReceiptStudio {
     begin(imported) {
         if (!this.draft) this.previousFormat = this.sharing.format;
         const active = imported || this.current;
-        this.draft = active ? { ...active, art:active.art ? structuredClone(active.art) : null }
+        this.draft = active ? { ...active, art:active.art ? this.copyArt(active.art) : null }
             : { name:'', text:PRINT_TEMPLATE, art:null };
         this.dirty = false;
         this.history = [];
@@ -200,7 +200,7 @@ class ReceiptStudio {
         $('ticket-text').value = this.draft.text;
         $('save-design').disabled = !this.draft.id && this.full;
         if (!this.draft.id && this.full) this.error('已有 5 套方案。可导出草稿，或取消后选择已有方案编辑或删除。');
-        this.showSource();
+        this.showSource(false);
         this.view();
     }
 
@@ -211,24 +211,27 @@ class ReceiptStudio {
     }
 
     view() {
+        this.cancelPaint();
         const image = this.sharing.format === 'image';
         $('type-editor').hidden = image;
         $('art-editor').hidden = !image;
         if (image) {
             this.draft.art ||= blankArtwork(this.sharing.style);
-            this.tab('fields');
+            this.tab('fields', false);
             this.loadPhoto();
         } else this.proof();
     }
 
     finish() {
+        this.cancelPaint();
+        this.measurements.clear();
         this.editing(false);
         this.draft = this.image = this.drag = this.layout = this.sample = null;
         $('try-name').textContent = '';
         this.history = [];
         this.dirty = false;
         this.error();
-        this.canvas.width = 1;
+        this.canvas.width = this.canvas.height = 1;
         $('ticket-text').value = $('design-name').value = '';
         $('text-proof').textContent = '';
         if ($('receipt-panel').getBoundingClientRect().top < 0) $('receipt-panel').scrollIntoView({ block:'start' });
@@ -342,12 +345,18 @@ class ReceiptStudio {
 
     // Keep a short history of independent layer objects. Photo Blobs are immutable
     // and shared between snapshots, so dragging never copies a raster.
+    copyArt(art) {
+        const fields = {};
+        for (const key of Object.keys(PRINT_LAYERS)) fields[key] = { ...art.fields[key] };
+        return { ...art, fields };
+    }
+
     snapshot() {
         this.lastControl = null;
         this.dirty = true;
         if (this.history.length >= 25) this.history.shift();
         const art = this.draft.art;
-        this.history.push({ ...art, fields:structuredClone(art.fields) });
+        this.history.push(this.copyArt(art));
         $('undo-art').disabled = false;
     }
 
@@ -362,11 +371,11 @@ class ReceiptStudio {
         if (next && next !== this.section) this.tab(next);
     }
 
-    tab(section) {
+    tab(section, refresh = true) {
         this.section = section;
         this.clean = false;
         for (const b of $('art-tabs').children) b.setAttribute('aria-pressed', b.dataset.art === section);
-        this.sync();
+        if (refresh) this.sync();
     }
 
     align(align) {
@@ -401,7 +410,7 @@ class ReceiptStudio {
                 const value = kind === 'range' ? el.valueAsNumber : el.value;
                 (group ? this.draft.art : this.field)[key] = value;
                 if (kind === 'range') el.nextElementSibling.value = value;
-                this.draw();
+                this.queuePaint();
             });
             on(id, 'change', () => { this.lastControl = null; });
         };
@@ -439,14 +448,27 @@ class ReceiptStudio {
         this.draw();
     }
 
+    cancelPaint() {
+        if (this.paintFrame != null) cancelAnimationFrame(this.paintFrame);
+        this.paintFrame = null;
+    }
+
+    queuePaint() {
+        if (this.paintFrame == null) this.paintFrame = requestAnimationFrame(() => {
+            this.paintFrame = null;
+            this.draw();
+        });
+    }
+
     draw() {
+        this.cancelPaint();
         const art = this.draft?.art;
         if (!art || $('art-editor').hidden) return;
         const ctx = this.canvas.getContext('2d', { alpha:false });
         const frame = $('layer-frame');
         frame.hidden = true;
         try {
-            const layout = planArtwork(ctx, this.sample, art, this.drag?.key);
+            const layout = planArtwork(ctx, this.sample, art, this.drag?.key, this.measurements);
             this.layout = layout;
             const scale = Math.min(1,8192 / layout.height);
             const w = Math.ceil(PRINT_WIDTH * scale), h = Math.ceil(layout.height * scale);
@@ -489,6 +511,7 @@ class ReceiptStudio {
             return [(e.clientX - rect.left) * PRINT_WIDTH / rect.width, (e.clientY - rect.top) * this.layout.height / rect.height];
         };
         on('print-canvas','pointerdown', e => {
+            if (this.paintFrame != null) this.draw();
             if (!this.layout || this.clean || this.drag || e.button !== 0 || !e.isPrimary) return;
             const [x,y] = point(e);
             const art = this.draft.art;
@@ -525,7 +548,7 @@ class ReceiptStudio {
                 a.panX = pan(d.panX, w*scale - PRINT_WIDTH, dx);
                 a.panY = pan(d.panY, h*scale - this.layout.height, dy);
             }
-            if (!this.paintFrame) this.paintFrame = requestAnimationFrame(() => { this.paintFrame = null; this.draw(); });
+            this.queuePaint();
         });
         const release = e => {
             if (this.drag?.id !== e.pointerId) return;

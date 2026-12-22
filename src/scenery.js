@@ -8,6 +8,13 @@ const cardThemes = {
         rock: '#91c8c3', ridge: '#599f9f', pine: '#38767f', ink: '#25505d', accent: '#127267' }
 };
 
+// Paths here are fixed artwork, independent of user data and canvas scale.
+const sceneryPaths = new Map();
+function sceneryPath(d) {
+    if (!sceneryPaths.has(d)) sceneryPaths.set(d, new Path2D(d));
+    return sceneryPaths.get(d);
+}
+
 function paintScenery(ctx, theme, horizon, height) {
     const { sky, dawn, paper, rock, ridge, pine, ink } = theme;
     function circle(x, y, radius, color) {
@@ -18,7 +25,7 @@ function paintScenery(ctx, theme, horizon, height) {
     }
     function path(d, color) {
         ctx.fillStyle = color;
-        ctx.fill(new Path2D(d));
+        ctx.fill(sceneryPath(d));
     }
     function flake(x, y, size) {
         ctx.save();
@@ -29,7 +36,7 @@ function paintScenery(ctx, theme, horizon, height) {
         ctx.lineCap = 'round';
         for (let i = 0; i < 6; i++) {
             ctx.rotate(Math.PI / 3);
-            ctx.stroke(new Path2D('M0 0V-1 M-.25 -.78L0 -.55L.25 -.78'));
+            ctx.stroke(sceneryPath('M0 0V-1 M-.25 -.78L0 -.55L.25 -.78'));
         }
         ctx.restore();
     }

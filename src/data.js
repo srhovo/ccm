@@ -150,7 +150,7 @@ class CardData {
         return result;
     }
 
-    normalizeRecord(raw, strict = false) {
+    normalizeRecord(raw, strict = false, preview) {
         if (!this.isPlainObject(raw)) {
             if (strict) throw new Error('交易记录格式无效');
             return null;
@@ -160,6 +160,7 @@ class CardData {
             if (strict) throw new Error('交易记录金额无效');
             return null;
         }
+        if (preview && !raw.timestamp) preview.usesClock = true;
         const record = {
             type: this.normalizeText(raw.type || '记录', 40),
             amount,
@@ -178,7 +179,7 @@ class CardData {
         return record;
     }
 
-    normalizeBoss(raw, key, strict = false) {
+    normalizeBoss(raw, key, strict = false, preview) {
         if (!this.isPlainObject(raw)) {
             if (strict) throw new Error(`老板 ${key} 数据格式无效`);
             return null;
@@ -197,7 +198,14 @@ class CardData {
         if (raw.records !== undefined && !Array.isArray(raw.records)) {
             if (strict) throw new Error(`老板 ${name} 交易记录格式无效`);
         }
-        const records = (Array.isArray(raw.records) ? raw.records : []).map(item => this.normalizeRecord(item, strict)).filter(Boolean);
+        if (preview && !raw.createdAt) preview.usesClock = true;
+        const records = [];
+        if (Array.isArray(raw.records)) {
+            for (const item of raw.records) {
+                const record = this.normalizeRecord(item, strict, preview);
+                if (record) records.push(record);
+            }
+        }
         return {
             name,
             coHolder: this.normalizeText(raw.coHolder ?? '🈚️', 120, false),
@@ -210,7 +218,7 @@ class CardData {
         };
     }
 
-    normalizeBosses(raw, strict = false) {
+    normalizeBosses(raw, strict = false, preview) {
         if (!this.isPlainObject(raw)) {
             if (strict) throw new Error('老板数据格式无效');
             return {};
@@ -218,7 +226,7 @@ class CardData {
         const keys = Object.keys(raw);
         const result = Object.create(null);
         keys.forEach(key => {
-            const boss = this.normalizeBoss(raw[key], key, strict);
+            const boss = this.normalizeBoss(raw[key], key, strict, preview);
             if (!boss) return;
             if (Object.prototype.hasOwnProperty.call(result, boss.name)) {
                 if (strict) throw new Error(`老板姓名重复: ${boss.name}`);
@@ -323,7 +331,7 @@ class CardData {
 
     // Use the same strict normalizers for preflight and commit. Preview never
     // touches storage, the selection or the running configuration.
-    decodeBackup(text, preview = false) {
+    decodeBackup(text, preview = false, details) {
         const data = JSON.parse(text.replace(/^\uFEFF/, ''));
         if (!this.isPlainObject(data)) throw new Error(preview ? '内容必须是对象' : '导入内容必须是对象');
         if (data.schemaVersion !== undefined && (!Number.isInteger(data.schemaVersion) || data.schemaVersion > 1)) {
@@ -334,15 +342,23 @@ class CardData {
         }
         return {
             config: this.normalizeConfig(data.config, true),
-            bosses: this.normalizeBosses(data.bosses, true)
+            bosses: this.normalizeBosses(data.bosses, true, details)
         };
     }
 
-    validateImportPayload(text) {
+    // Reuse strict validation only inside the active import dialog. Legacy
+    // files with missing dates still derive them at the moment of import.
+    #prepared;
+    discardImport() { this.#prepared = null; }
+
+    validateImportPayload(text, prepare = false) {
+        if (prepare) this.discardImport();
         if (typeof text !== 'string' || !text.trim()) return { ok: false, message: '内容为空' };
         try {
-            const { bosses } = this.decodeBackup(text, true);
-            return { ok: true, message: '格式校验通过', ...this.getDataStats(bosses) };
+            const details = {};
+            const data = this.decodeBackup(text, true, details);
+            if (prepare && !details.usesClock) this.#prepared = {text, data};
+            return { ok: true, message: '格式校验通过', ...this.getDataStats(data.bosses) };
         } catch (error) {
             return { ok: false, message: error.message || 'JSON 解析失败' };
         }
@@ -350,7 +366,9 @@ class CardData {
 
     async importData(text) {
         try {
-            const data = this.decodeBackup(text);
+            const prepared = this.#prepared;
+            this.discardImport();
+            const data = prepared && prepared.text === text ? prepared.data : this.decodeBackup(text);
             await this.commit({ type: 'replace', ...data });
             this.lastImportError = '';
             return true;
